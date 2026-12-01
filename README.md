@@ -34,7 +34,7 @@ Arquitectura monolítica modular, sin servicios externos de pago. Detalles en [d
 ## Instalación
 
 ```powershell
-git clone https://github.com/<usuario>/labcontrol.git C:\LabControl
+git clone https://github.com/Leon1891/labcontrol.git C:\LabControl
 cd C:\LabControl
 npm.cmd install
 npm.cmd run entorno       # genera .env con secretos aleatorios
