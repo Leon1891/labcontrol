@@ -1,0 +1,223 @@
+import "server-only";
+import type { EstadoEstacion, TipoComponente } from "@/generated/prisma/enums";
+import type { UsuarioActual } from "./auth/sesion";
+import { conContexto, type Tx } from "./db";
+import { estadoVisual, type EstadoVisual } from "./estado";
+
+export type EstacionMapa = {
+  id: string;
+  codigo: string;
+  nombre: string;
+  numero: string;
+  posX: number | null;
+  posY: number | null;
+  ubicacion: string | null;
+  estado: EstadoVisual;
+  usoPropioId: string | null;
+  ocupadaPor: string | null;
+};
+
+const ctx = (u: UsuarioActual) => ({ usuarioId: u.id });
+
+/**
+ * Nombres de usuarios visibles según RLS: el administrador ve todos; un ingeniero
+ * solo el suyo. Los demás se muestran como "Otro usuario".
+ */
+async function nombres(tx: Tx, ids: (string | null | undefined)[]) {
+  const unicos = [...new Set(ids.filter((x): x is string => Boolean(x)))];
+  if (unicos.length === 0) return new Map<string, string>();
+  const filas = await tx.usuario.findMany({ where: { id: { in: unicos } }, select: { id: true, nombre: true } });
+  return new Map(filas.map((f) => [f.id, f.nombre]));
+}
+
+/** Estaciones del laboratorio con su estado derivado (excluye equipos externos). */
+export async function estacionesLaboratorio(u: UsuarioActual): Promise<EstacionMapa[]> {
+  return conContexto(ctx(u), async (tx) => {
+    const filas = await tx.estacion.findMany({
+      where: { esExterna: false, laboratorioId: { not: null } },
+      orderBy: { codigo: "asc" },
+      include: {
+        sesionesUso: { where: { finEn: null }, select: { id: true, usuarioId: true } },
+        _count: { select: { incidencias: { where: { estado: { not: "RESUELTA" } } } } },
+      },
+    });
+    const mapa = await nombres(tx, filas.map((f) => f.sesionesUso[0]?.usuarioId));
+    return filas.map((e) => {
+      const uso = e.sesionesUso[0];
+      return {
+        id: e.id,
+        codigo: e.codigo,
+        nombre: e.nombre,
+        numero: e.codigo.replace(/^EST-/, ""),
+        posX: e.posX,
+        posY: e.posY,
+        ubicacion: e.ubicacionMapa,
+        estado: estadoVisual(e.estado, Boolean(uso), e._count.incidencias),
+        usoPropioId: uso && uso.usuarioId === u.id ? uso.id : null,
+        ocupadaPor: uso ? (mapa.get(uso.usuarioId) ?? null) : null,
+      };
+    });
+  });
+}
+
+export async function sesionLaboratorioAbierta(u: UsuarioActual) {
+  return conContexto(ctx(u), (tx) =>
+    tx.sesionLaboratorio.findFirst({ where: { usuarioId: u.id, salidaEn: null }, select: { id: true, entradaEn: true } }),
+  );
+}
+
+export async function actividadReciente(u: UsuarioActual, limite = 8) {
+  return conContexto(ctx(u), async (tx) => {
+    const [usos, incidencias, capturas] = await Promise.all([
+      tx.sesionUso.findMany({
+        orderBy: { inicioEn: "desc" },
+        take: limite,
+        select: { id: true, inicioEn: true, finEn: true, usuarioId: true, estacion: { select: { codigo: true } } },
+      }),
+      tx.incidencia.findMany({
+        orderBy: { creadaEn: "desc" },
+        take: limite,
+        select: { id: true, creadaEn: true, descripcion: true, estado: true, estacion: { select: { codigo: true } } },
+      }),
+      tx.capturaHardware.findMany({
+        orderBy: { capturadaEn: "desc" },
+        take: limite,
+        select: { id: true, capturadaEn: true, origen: true, estacion: { select: { codigo: true } } },
+      }),
+    ]);
+    const mapa = await nombres(tx, usos.map((x) => x.usuarioId));
+    type Item = { id: string; fecha: Date; tipo: "uso" | "liberada" | "falla" | "captura"; texto: string; estacion: string };
+    const items: Item[] = [
+      ...usos.map((x) => {
+        const quien = mapa.get(x.usuarioId);
+        return {
+          id: "u" + x.id,
+          fecha: x.finEn ?? x.inicioEn,
+          tipo: x.finEn ? ("liberada" as const) : ("uso" as const),
+          texto: (x.finEn ? "Estación liberada" : "Estación en uso") + (quien ? ` · ${quien}` : ""),
+          estacion: x.estacion.codigo,
+        };
+      }),
+      ...incidencias.map((x) => ({ id: "i" + x.id, fecha: x.creadaEn, tipo: "falla" as const, texto: x.descripcion, estacion: x.estacion.codigo })),
+      ...capturas.map((x) => ({
+        id: "c" + x.id,
+        fecha: x.capturadaEn,
+        tipo: "captura" as const,
+        texto: x.origen === "SCRIPT" ? "Captura automática de hardware" : "Captura de hardware importada",
+        estacion: x.estacion.codigo,
+      })),
+    ];
+    return items.sort((a, b) => b.fecha.getTime() - a.fecha.getTime()).slice(0, limite);
+  });
+}
+
+export type FiltroInventario = { q?: string; estado?: EstadoEstacion | "TODOS" };
+
+export async function listarEstaciones(u: UsuarioActual, f: FiltroInventario) {
+  const q = f.q?.trim();
+  return conContexto(ctx(u), (tx) =>
+    tx.estacion.findMany({
+      where: {
+        ...(f.estado && f.estado !== "TODOS" ? { estado: f.estado } : {}),
+        ...(q
+          ? {
+              OR: [
+                { codigo: { contains: q, mode: "insensitive" } },
+                { codigoPatrimonial: { contains: q, mode: "insensitive" } },
+                { nombre: { contains: q, mode: "insensitive" } },
+                { asignaciones: { some: { retiradoEn: null, componente: { codigoPatrimonial: { contains: q, mode: "insensitive" } } } } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ esExterna: "asc" }, { codigo: "asc" }],
+      include: {
+        _count: { select: { asignaciones: { where: { retiradoEn: null } }, incidencias: { where: { estado: { not: "RESUELTA" } } } } },
+        capturas: { orderBy: { capturadaEn: "desc" }, take: 1, select: { capturadaEn: true, procesador: true, ramTotalBytes: true } },
+        sesionesUso: { where: { finEn: null }, select: { id: true } },
+      },
+    }),
+  );
+}
+
+export async function fichaEstacion(u: UsuarioActual, codigo: string) {
+  return conContexto(ctx(u), async (tx) => {
+    const e = await tx.estacion.findUnique({
+      where: { codigo },
+      include: {
+        laboratorio: { select: { nombre: true } },
+        asignaciones: { orderBy: { asignadoEn: "desc" }, include: { componente: true } },
+        capturas: { orderBy: { capturadaEn: "desc" }, take: 10 },
+        incidencias: { orderBy: { creadaEn: "desc" }, take: 10 },
+        mantenimientos: { orderBy: { inicioEn: "desc" }, take: 10 },
+        sesionesUso: { where: { finEn: null }, select: { id: true } },
+      },
+    });
+    if (!e) return null;
+    // La auditoría solo es visible para el administrador (RLS devuelve vacío al ingeniero).
+    const cambios = await tx.auditoria.findMany({
+      where: { entidad: "estacion", entidadId: e.id },
+      orderBy: { creadoEn: "desc" },
+      take: 15,
+    });
+    const mapa = await nombres(tx, [
+      ...e.asignaciones.map((a) => a.usuarioId),
+      ...e.incidencias.map((i) => i.reportadaPorId),
+      ...e.mantenimientos.map((m) => m.realizadoPorId),
+      ...cambios.map((c) => c.usuarioId),
+    ]);
+    return { ...e, cambios, nombres: Object.fromEntries(mapa) as Record<string, string> };
+  });
+}
+
+export async function listarComponentes(u: UsuarioActual, q?: string, tipo?: TipoComponente | "TODOS") {
+  const t = q?.trim();
+  return conContexto(ctx(u), (tx) =>
+    tx.componente.findMany({
+      where: {
+        ...(tipo && tipo !== "TODOS" ? { tipo } : {}),
+        ...(t
+          ? {
+              OR: [
+                { codigoPatrimonial: { contains: t, mode: "insensitive" } },
+                { numeroSerie: { contains: t, mode: "insensitive" } },
+                { marca: { contains: t, mode: "insensitive" } },
+                { modelo: { contains: t, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ tipo: "asc" }, { codigoPatrimonial: "asc" }],
+      take: 300,
+      include: { asignaciones: { where: { retiradoEn: null }, select: { estacion: { select: { codigo: true } } } } },
+    }),
+  );
+}
+
+export async function opcionesEstaciones(u: UsuarioActual) {
+  return conContexto(ctx(u), (tx) => tx.estacion.findMany({ orderBy: { codigo: "asc" }, select: { id: true, codigo: true, nombre: true } }));
+}
+
+/** Historial: el administrador ve todo; el ingeniero, sus registros (RLS) y eventos públicos. */
+export async function historial(u: UsuarioActual) {
+  return conContexto(ctx(u), async (tx) => {
+    const [entradas, usos, fallas, mantenimientos, cambiosComponentes] = await Promise.all([
+      tx.sesionLaboratorio.findMany({ orderBy: { entradaEn: "desc" }, take: 50 }),
+      tx.sesionUso.findMany({ orderBy: { inicioEn: "desc" }, take: 50, include: { estacion: { select: { codigo: true } } } }),
+      tx.incidencia.findMany({ orderBy: { creadaEn: "desc" }, take: 50, include: { estacion: { select: { codigo: true } } } }),
+      tx.mantenimiento.findMany({ orderBy: { inicioEn: "desc" }, take: 50, include: { estacion: { select: { codigo: true } } } }),
+      tx.asignacionComponente.findMany({
+        orderBy: { asignadoEn: "desc" },
+        take: 50,
+        include: { estacion: { select: { codigo: true } }, componente: { select: { tipo: true, codigoPatrimonial: true } } },
+      }),
+    ]);
+    const mapa = await nombres(tx, [
+      ...entradas.map((x) => x.usuarioId),
+      ...usos.map((x) => x.usuarioId),
+      ...fallas.map((x) => x.reportadaPorId),
+      ...mantenimientos.map((x) => x.realizadoPorId),
+    ]);
+    return { entradas, usos, fallas, mantenimientos, cambiosComponentes, nombres: Object.fromEntries(mapa) as Record<string, string> };
+  });
+}

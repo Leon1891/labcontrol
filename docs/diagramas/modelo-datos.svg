@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 820" width="1300" height="820" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1300" height="820" fill="#FAFBFC"/>
+  <text x="40" y="50" font-size="26" font-weight="600" fill="#142B49">LabControl — Modelo relacional (PostgreSQL)</text>
+  <text x="40" y="76" font-size="14" fill="#5B6B80">PK = clave primaria · FK = clave foránea · U = único · ⧗ = índice único parcial · RLS habilitado y forzado en todas las tablas</text>
+  <style>
+    .t{fill:#fff;stroke:#C9D3E0;stroke-width:1.5}
+    .h{fill:#142B49}
+    .hn{fill:#fff;font-size:14px;font-weight:600}
+    .c{fill:#142B49;font-size:12.5px}
+    .k{fill:#7A6114;font-size:12.5px;font-weight:600}
+    .l{stroke:#8A97A8;stroke-width:1.6;fill:none}
+  </style>
+  <!-- usuarios -->
+  <g transform="translate(40,110)"><rect class="t" width="230" height="150" rx="8"/><rect class="h" width="230" height="28" rx="8"/><rect class="h" y="18" width="230" height="10"/><text class="hn" x="12" y="19">usuarios</text>
+    <text class="k" x="12" y="48">PK id</text><text class="c" x="12" y="68">correo U · CHECK @unah.edu.hn</text><text class="c" x="12" y="88">nombre</text><text class="c" x="12" y="108">rol (ADMINISTRADOR | INGENIERO)</text><text class="c" x="12" y="128">activo · revocado_en</text></g>
+  <!-- sesiones_auth -->
+  <g transform="translate(40,300)"><rect class="t" width="230" height="110" rx="8"/><rect class="h" width="230" height="28" rx="8"/><rect class="h" y="18" width="230" height="10"/><text class="hn" x="12" y="19">sesiones_auth</text>
+    <text class="k" x="12" y="48">PK id · FK usuario_id</text><text class="c" x="12" y="68">expira_en · revocada_en</text><text class="c" x="12" y="88">ip · user_agent</text></g>
+  <!-- codigos_otp -->
+  <g transform="translate(40,450)"><rect class="t" width="230" height="110" rx="8"/><rect class="h" width="230" height="28" rx="8"/><rect class="h" y="18" width="230" height="10"/><text class="hn" x="12" y="19">codigos_otp</text>
+    <text class="k" x="12" y="48">PK id · FK usuario_id</text><text class="c" x="12" y="68">codigo_hmac (SHA-256)</text><text class="c" x="12" y="88">intentos ≤ 5 · expira_en · usado_en</text></g>
+  <!-- auditoria -->
+  <g transform="translate(40,600)"><rect class="t" width="230" height="110" rx="8"/><rect class="h" width="230" height="28" rx="8"/><rect class="h" y="18" width="230" height="10"/><text class="hn" x="12" y="19">auditoria</text>
+    <text class="k" x="12" y="48">PK id (bigserial) · FK usuario_id</text><text class="c" x="12" y="68">accion · entidad · entidad_id</text><text class="c" x="12" y="88">detalles JSONB · solo INSERT</text></g>
+
+  <!-- laboratorios -->
+  <g transform="translate(530,110)"><rect class="t" width="230" height="90" rx="8"/><rect class="h" width="230" height="28" rx="8"/><rect class="h" y="18" width="230" height="10"/><text class="hn" x="12" y="19">laboratorios</text>
+    <text class="k" x="12" y="48">PK id</text><text class="c" x="12" y="68">codigo U · nombre · ubicacion</text></g>
+  <!-- estaciones -->
+  <g transform="translate(530,250)"><rect class="t" width="250" height="210" rx="8"/><rect class="h" width="250" height="28" rx="8"/><rect class="h" y="18" width="250" height="10"/><text class="hn" x="12" y="19">estaciones</text>
+    <text class="k" x="12" y="48">PK id · FK laboratorio_id</text><text class="c" x="12" y="68">codigo U (identificador lógico)</text><text class="c" x="12" y="88">codigo_patrimonial U</text><text class="c" x="12" y="108">numero_serie · numero_caja</text><text class="c" x="12" y="128">fabricante · modelo · estado</text><text class="c" x="12" y="148">pos_x · pos_y · ubicacion_mapa</text><text class="c" x="12" y="168">es_externa · es_sintetica</text><text class="c" x="12" y="188">creado_en · actualizado_en</text></g>
+  <!-- componentes -->
+  <g transform="translate(1030,110)"><rect class="t" width="230" height="130" rx="8"/><rect class="h" width="230" height="28" rx="8"/><rect class="h" y="18" width="230" height="10"/><text class="hn" x="12" y="19">componentes</text>
+    <text class="k" x="12" y="48">PK id</text><text class="c" x="12" y="68">tipo · codigo_patrimonial U</text><text class="c" x="12" y="88">numero_serie · marca · modelo</text><text class="c" x="12" y="108">estado · detalles JSONB</text></g>
+  <!-- asignaciones -->
+  <g transform="translate(1030,290)"><rect class="t" width="230" height="130" rx="8"/><rect class="h" width="230" height="28" rx="8"/><rect class="h" y="18" width="230" height="10"/><text class="hn" x="12" y="19">asignaciones_componentes</text>
+    <text class="k" x="12" y="48">PK id · FK componente_id</text><text class="k" x="12" y="68">FK estacion_id · FK usuario_id</text><text class="c" x="12" y="88">asignado_en · retirado_en</text><text class="c" x="12" y="108">⧗ 1 activa por componente</text></g>
+  <!-- capturas -->
+  <g transform="translate(1030,470)"><rect class="t" width="230" height="130" rx="8"/><rect class="h" width="230" height="28" rx="8"/><rect class="h" y="18" width="230" height="10"/><text class="hn" x="12" y="19">capturas_hardware</text>
+    <text class="k" x="12" y="48">PK id · FK estacion_id</text><text class="c" x="12" y="68">procesador · núcleos · hilos · RAM</text><text class="c" x="12" y="88">almacenamiento · GPU · SO · huella</text><text class="c" x="12" y="108">datos JSONB · origen</text></g>
+  <!-- tokens -->
+  <g transform="translate(1030,650)"><rect class="t" width="230" height="110" rx="8"/><rect class="h" width="230" height="28" rx="8"/><rect class="h" y="18" width="230" height="10"/><text class="hn" x="12" y="19">tokens_captura</text>
+    <text class="k" x="12" y="48">PK id · FK estacion_id · FK creado_por</text><text class="c" x="12" y="68">token_hash U · expira_en</text><text class="c" x="12" y="88">usado_en (un solo uso)</text></g>
+  <!-- sesiones_laboratorio -->
+  <g transform="translate(320,520)"><rect class="t" width="190" height="110" rx="8"/><rect class="h" width="190" height="28" rx="8"/><rect class="h" y="18" width="190" height="10"/><text class="hn" x="12" y="19">sesiones_laboratorio</text>
+    <text class="k" x="12" y="48">PK id · FK usuario_id</text><text class="c" x="12" y="68">entrada_en · salida_en</text><text class="c" x="12" y="88">⧗ 1 abierta por usuario</text></g>
+  <!-- sesiones_uso -->
+  <g transform="translate(560,520)"><rect class="t" width="230" height="110" rx="8"/><rect class="h" width="230" height="28" rx="8"/><rect class="h" y="18" width="230" height="10"/><text class="hn" x="12" y="19">sesiones_uso</text>
+    <text class="k" x="12" y="48">PK id · FK sesión · estación · usuario</text><text class="c" x="12" y="68">inicio_en · fin_en</text><text class="c" x="12" y="88">⧗ 1 abierta por estación</text></g>
+  <!-- incidencias / mantenimientos -->
+  <g transform="translate(560,670)"><rect class="t" width="210" height="90" rx="8"/><rect class="h" width="210" height="28" rx="8"/><rect class="h" y="18" width="210" height="10"/><text class="hn" x="12" y="19">incidencias</text>
+    <text class="k" x="12" y="48">PK id · FK estación · reportada_por</text><text class="c" x="12" y="68">descripcion · estado</text></g>
+  <g transform="translate(800,670)"><rect class="t" width="200" height="90" rx="8"/><rect class="h" width="200" height="28" rx="8"/><rect class="h" y="18" width="200" height="10"/><text class="hn" x="12" y="19">mantenimientos</text>
+    <text class="k" x="12" y="48">PK id · FK estación · incidencia</text><text class="c" x="12" y="68">descripcion · inicio · fin</text></g>
+
+  <g class="l">
+    <path d="M155 260 V300"/><path d="M270 185 H300 V505 H270"/><path d="M155 410 V450"/><path d="M270 185 H300 V655 H270"/>
+    <path d="M645 200 V250"/>
+    <path d="M780 330 H1030"/><path d="M1145 240 V290"/>
+    <path d="M780 400 H900 V535 H1030"/><path d="M780 445 H1012 V705 H1030"/>
+    <path d="M510 575 H560"/><path d="M675 460 V520"/>
+    <path d="M640 460 V500 H545 V715 H560"/><path d="M770 715 H800"/>
+    <path d="M270 160 H300 V575 H320"/>
+  </g>
+</svg>

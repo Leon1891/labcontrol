@@ -1,0 +1,84 @@
+# Seguridad
+
+## Acceso institucional
+
+- **Dominio permitido: exactamente `@unah.edu.hn`** (personal docente y administrativo). Se rechazan `@unah.hn` (estudiantes), subdominios y dominios externos.
+- Validación en tres capas: formulario (cliente), Zod en el servidor y restricción `CHECK` en `usuarios.correo`.
+- Normalización (Unicode NFKC, recorte de espacios, minúsculas) antes de almacenar; `correo` es único, lo que evita duplicados.
+- No existe registro público: solo el administrador autoriza correos. Autorizaciones, revocaciones y cambios de rol quedan en `auditoria`.
+- El formulario responde lo mismo para correos autorizados y no autorizados.
+- Solo dos roles: `ADMINISTRADOR` e `INGENIERO`.
+
+## OTP y sesiones
+
+| Parámetro | Valor |
+| --- | --- |
+| Longitud | 6 dígitos (`crypto.randomInt`) |
+| Vigencia | 5 minutos, un solo uso |
+| Intentos | 5 por código; al agotarse, el código se invalida |
+| Reenvío | mínimo 60 s; máximo 5 códigos por correo cada 15 min |
+| Límite por IP | 20 solicitudes y 30 verificaciones cada 15 min (memoria, una instancia) |
+| Almacenamiento | HMAC-SHA256 con secreto del servidor, ligado al id del código; comparación en tiempo constante |
+| JWT de acceso | HS256 (jose), 15 min, cookie `lc_acceso` |
+| Sesión de renovación | fila en `sesiones_auth` (12 h) + cookie `lc_sesion` |
+| Cookies | HttpOnly, SameSite=Lax, Secure en producción, nunca en `localStorage` |
+| Revocación | inmediata: cada petición consulta la sesión y el estado del usuario |
+
+No se implementa criptografía propia: se usan `node:crypto` y `jose`.
+
+**CSRF**: las Server Actions de Next.js verifican el origen; las cookies son SameSite=Lax; `/api/capturas` usa `Bearer` sin cookies; `/api/auth/renovar` valida el destino para evitar redirecciones abiertas.
+
+**QR**: contiene solo la URL de `/acceso`. No incluye credenciales ni concede acceso. Un QR fijo **no** garantiza presencia física; esa limitación se documenta como pendiente.
+
+## Base de datos y RLS
+
+Roles:
+
+| Rol | Uso | Atributos |
+| --- | --- | --- |
+| `labcontrol_root` | Superusuario del contenedor (solo administración del servidor) | SUPERUSER |
+| `labcontrol_migrator` | Propietario del esquema, migraciones y seed | sin SUPERUSER, sin BYPASSRLS |
+| `labcontrol_app` | Ejecución de la aplicación | sin SUPERUSER, sin BYPASSRLS, sin DDL, sin acceso a `_prisma_migrations` |
+| `labcontrol_rls` | Solo dueño de `lc.rol_actual()` | NOLOGIN, BYPASSRLS, `SELECT (id, rol, activo)` en `usuarios` |
+
+Principios aplicados:
+
+- RLS **habilitado y forzado** (`FORCE ROW LEVEL SECURITY`) en las 14 tablas de negocio: el propietario también queda sujeto a las políticas y solo opera datos declarando el contexto `mantenimiento` (seed).
+- **Denegación por defecto**: sin contexto, ninguna fila es visible.
+- El contexto (`lc.usuario_id` o `lc.contexto = 'sistema'`) se fija con `set_config(..., true)` dentro de cada transacción (`conContexto`). Se descarta al terminar la transacción y no se transfiere entre peticiones del pool (comprobado).
+- El rol **no** se recibe del cliente ni del JWT: `lc.rol_actual()` lo lee de `usuarios` y devuelve `NULL` si el acceso fue revocado.
+- Contexto `sistema`: solo para operaciones previas a la autenticación (OTP) y para el endpoint de capturas con token; tiene permisos acotados por política.
+- Mínimo privilegio: la aplicación no tiene `DELETE` sobre auditoría, capturas, usuarios ni sesiones.
+
+Resumen de políticas:
+
+| Tabla | Ingeniero | Administrador | Sistema |
+| --- | --- | --- | --- |
+| usuarios | solo su fila (lectura) | todo (sin borrar) | lectura (login) |
+| codigos_otp | — | — | todo |
+| sesiones_auth | las suyas | todas | crear/actualizar |
+| estaciones, componentes, asignaciones, laboratorios, mantenimientos | lectura | lectura y escritura | estaciones: lectura |
+| capturas_hardware | lectura | lectura e inserción | lectura e inserción |
+| tokens_captura | — | crear/leer | leer y marcar usado |
+| sesiones_laboratorio | las suyas | todas | — |
+| sesiones_uso | las suyas + ocupaciones activas | todas | — |
+| incidencias | leer; crear a su nombre | gestionar | — |
+| auditoria | insertar a su nombre | leer e insertar | insertar |
+
+Nota: con RLS, `INSERT … RETURNING` exige que la fila insertada sea legible. Por eso la auditoría y las capturas en contexto sistema se insertan sin `RETURNING`.
+
+## Captura de hardware
+
+- Script de solo lectura; no modifica registro, BIOS, controladores, servicios ni configuración.
+- No recopila contraseñas, claves de producto, usuarios, direcciones IP/MAC ni documentos.
+- Sin secretos permanentes: la autorización se pasa como parámetro, dura 30 minutos, es de un solo uso y está ligada a una estación.
+- Los números de serie se muestran **enmascarados** en la interfaz. Para el equipo externo de pruebas también se oculta el nombre del equipo.
+- Los JSON locales se guardan en `capturas/`, excluida de Git y del ZIP.
+
+## Cabeceras HTTP
+
+`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy` restrictiva, sin `X-Powered-By`.
+
+## Secretos
+
+`.env` generado con secretos aleatorios (`scripts/configurar-entorno.ps1`) y excluido de Git. El repositorio solo contiene `.env.example`.

@@ -1,0 +1,319 @@
+// LabControl — modelo relacional.
+// Todas las fechas se almacenan como timestamptz (UTC) y se generan en el servidor.
+// Las políticas RLS, índices parciales y restricciones CHECK se definen en
+// migraciones SQL (ver prisma/migrations/*_seguridad_rls).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Rol {
+  ADMINISTRADOR
+  INGENIERO
+}
+
+enum EstadoEstacion {
+  OPERATIVA
+  FALLA
+  MANTENIMIENTO
+  BAJA
+}
+
+enum TipoComponente {
+  CPU
+  MONITOR
+  TECLADO
+  MOUSE
+  CABLE_ALIMENTACION
+  CABLE_ADICIONAL
+  ACCESORIO
+  OTRO
+}
+
+enum EstadoComponente {
+  OPERATIVO
+  DANADO
+  RETIRADO
+}
+
+enum EstadoIncidencia {
+  ABIERTA
+  EN_PROCESO
+  RESUELTA
+}
+
+model Usuario {
+  id         String    @id @default(uuid()) @db.Uuid
+  correo     String    @unique @db.VarChar(254)
+  nombre     String    @db.VarChar(120)
+  rol        Rol       @default(INGENIERO)
+  activo     Boolean   @default(true)
+  creadoEn   DateTime  @default(now()) @map("creado_en") @db.Timestamptz(6)
+  revocadoEn DateTime? @map("revocado_en") @db.Timestamptz(6)
+
+  sesionesAuth        SesionAuth[]
+  codigosOtp          CodigoOtp[]
+  sesionesLaboratorio SesionLaboratorio[]
+  sesionesUso         SesionUso[]
+  incidencias         Incidencia[]
+  mantenimientos      Mantenimiento[]
+  asignaciones        AsignacionComponente[]
+  tokensCaptura       TokenCaptura[]
+  auditoria           Auditoria[]
+
+  @@map("usuarios")
+}
+
+/// Sesión revocable que respalda la renovación del JWT de corta duración.
+model SesionAuth {
+  id         String    @id @default(uuid()) @db.Uuid
+  usuarioId  String    @map("usuario_id") @db.Uuid
+  creadaEn   DateTime  @default(now()) @map("creada_en") @db.Timestamptz(6)
+  expiraEn   DateTime  @map("expira_en") @db.Timestamptz(6)
+  revocadaEn DateTime? @map("revocada_en") @db.Timestamptz(6)
+  ip         String?   @db.VarChar(64)
+  userAgent  String?   @map("user_agent") @db.VarChar(300)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("sesiones_auth")
+}
+
+/// Código OTP almacenado únicamente como HMAC-SHA256.
+model CodigoOtp {
+  id         String    @id @default(uuid()) @db.Uuid
+  usuarioId  String    @map("usuario_id") @db.Uuid
+  codigoHmac String    @map("codigo_hmac") @db.Char(64)
+  intentos   Int       @default(0)
+  creadoEn   DateTime  @default(now()) @map("creado_en") @db.Timestamptz(6)
+  expiraEn   DateTime  @map("expira_en") @db.Timestamptz(6)
+  usadoEn    DateTime? @map("usado_en") @db.Timestamptz(6)
+  ip         String?   @db.VarChar(64)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, creadoEn])
+  @@map("codigos_otp")
+}
+
+model Laboratorio {
+  id        String   @id @default(uuid()) @db.Uuid
+  codigo    String   @unique @db.VarChar(30)
+  nombre    String   @db.VarChar(120)
+  ubicacion String?  @db.VarChar(200)
+  creadoEn  DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  estaciones Estacion[]
+
+  @@map("laboratorios")
+}
+
+/// Estación de trabajo. Se diferencian: identificador lógico (codigo),
+/// código patrimonial, número de serie del fabricante y número de caja.
+model Estacion {
+  id                String         @id @default(uuid()) @db.Uuid
+  laboratorioId     String?        @map("laboratorio_id") @db.Uuid
+  codigo            String         @unique @db.VarChar(30)
+  nombre            String         @db.VarChar(120)
+  codigoPatrimonial String?        @unique @map("codigo_patrimonial") @db.VarChar(60)
+  numeroSerie       String?        @map("numero_serie") @db.VarChar(120)
+  numeroCaja        Int?           @map("numero_caja")
+  fabricante        String?        @db.VarChar(120)
+  modelo            String?        @db.VarChar(120)
+  estado            EstadoEstacion @default(OPERATIVA)
+  posX              Float?         @map("pos_x")
+  posY              Float?         @map("pos_y")
+  ubicacionMapa     String?        @map("ubicacion_mapa") @db.VarChar(40)
+  esExterna         Boolean        @default(false) @map("es_externa")
+  esSintetica       Boolean        @default(false) @map("es_sintetica")
+  notas             String?        @db.VarChar(1000)
+  creadoEn          DateTime       @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn     DateTime       @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  laboratorio    Laboratorio?           @relation(fields: [laboratorioId], references: [id], onDelete: Restrict)
+  asignaciones   AsignacionComponente[]
+  capturas       CapturaHardware[]
+  tokensCaptura  TokenCaptura[]
+  sesionesUso    SesionUso[]
+  incidencias    Incidencia[]
+  mantenimientos Mantenimiento[]
+
+  @@index([laboratorioId])
+  @@index([estado])
+  @@map("estaciones")
+}
+
+model Componente {
+  id                String           @id @default(uuid()) @db.Uuid
+  tipo              TipoComponente
+  codigoPatrimonial String?          @unique @map("codigo_patrimonial") @db.VarChar(60)
+  numeroSerie       String?          @map("numero_serie") @db.VarChar(120)
+  marca             String?          @db.VarChar(80)
+  modelo            String?          @db.VarChar(120)
+  descripcion       String?          @db.VarChar(300)
+  estado            EstadoComponente @default(OPERATIVO)
+  detalles          Json?            @db.JsonB
+  esSintetico       Boolean          @default(false) @map("es_sintetico")
+  creadoEn          DateTime         @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn     DateTime         @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  asignaciones AsignacionComponente[]
+
+  @@index([tipo])
+  @@map("componentes")
+}
+
+/// Historial de asociación de componentes a estaciones.
+/// Un componente solo puede tener una asignación activa (índice parcial en SQL).
+model AsignacionComponente {
+  id           String    @id @default(uuid()) @db.Uuid
+  componenteId String    @map("componente_id") @db.Uuid
+  estacionId   String    @map("estacion_id") @db.Uuid
+  asignadoEn   DateTime  @default(now()) @map("asignado_en") @db.Timestamptz(6)
+  retiradoEn   DateTime? @map("retirado_en") @db.Timestamptz(6)
+  motivo       String?   @db.VarChar(300)
+  usuarioId    String?   @map("usuario_id") @db.Uuid
+
+  componente Componente @relation(fields: [componenteId], references: [id], onDelete: Restrict)
+  estacion   Estacion   @relation(fields: [estacionId], references: [id], onDelete: Restrict)
+  usuario    Usuario?   @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([estacionId])
+  @@index([componenteId])
+  @@map("asignaciones_componentes")
+}
+
+/// Captura automática de hardware. Se conservan todas para detectar cambios.
+model CapturaHardware {
+  id                  String   @id @default(uuid()) @db.Uuid
+  estacionId          String   @map("estacion_id") @db.Uuid
+  capturadaEn         DateTime @default(now()) @map("capturada_en") @db.Timestamptz(6)
+  origen              String   @db.VarChar(20)
+  fabricante          String?  @db.VarChar(120)
+  modelo              String?  @db.VarChar(120)
+  nombreEquipo        String?  @map("nombre_equipo") @db.VarChar(120)
+  procesador          String?  @db.VarChar(200)
+  nucleos             Int?
+  hilos               Int?
+  ramTotalBytes       BigInt?  @map("ram_total_bytes")
+  almacenamientoBytes BigInt?  @map("almacenamiento_bytes")
+  tarjetaGrafica      String?  @map("tarjeta_grafica") @db.VarChar(200)
+  sistemaOperativo    String?  @map("sistema_operativo") @db.VarChar(200)
+  arquitectura        String?  @db.VarChar(40)
+  huella              String   @db.Char(64)
+  datos               Json     @db.JsonB
+  versionScript       String?  @map("version_script") @db.VarChar(20)
+
+  estacion Estacion @relation(fields: [estacionId], references: [id], onDelete: Restrict)
+
+  @@index([estacionId, capturadaEn])
+  @@map("capturas_hardware")
+}
+
+/// Autorización temporal de un solo uso, limitada a una estación.
+model TokenCaptura {
+  id          String    @id @default(uuid()) @db.Uuid
+  estacionId  String    @map("estacion_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  creadoPorId String    @map("creado_por_id") @db.Uuid
+  creadoEn    DateTime  @default(now()) @map("creado_en") @db.Timestamptz(6)
+  expiraEn    DateTime  @map("expira_en") @db.Timestamptz(6)
+  usadoEn     DateTime? @map("usado_en") @db.Timestamptz(6)
+
+  estacion  Estacion @relation(fields: [estacionId], references: [id], onDelete: Cascade)
+  creadoPor Usuario  @relation(fields: [creadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([estacionId])
+  @@map("tokens_captura")
+}
+
+/// Presencia de un ingeniero en el laboratorio (entrada / salida).
+model SesionLaboratorio {
+  id        String    @id @default(uuid()) @db.Uuid
+  usuarioId String    @map("usuario_id") @db.Uuid
+  entradaEn DateTime  @default(now()) @map("entrada_en") @db.Timestamptz(6)
+  salidaEn  DateTime? @map("salida_en") @db.Timestamptz(6)
+
+  usuario     Usuario     @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  sesionesUso SesionUso[]
+
+  @@index([usuarioId, entradaEn])
+  @@map("sesiones_laboratorio")
+}
+
+/// Utilización de una estación. Una estación solo puede tener una sesión
+/// de uso abierta a la vez (índice único parcial en SQL).
+model SesionUso {
+  id                  String    @id @default(uuid()) @db.Uuid
+  sesionLaboratorioId String    @map("sesion_laboratorio_id") @db.Uuid
+  estacionId          String    @map("estacion_id") @db.Uuid
+  usuarioId           String    @map("usuario_id") @db.Uuid
+  inicioEn            DateTime  @default(now()) @map("inicio_en") @db.Timestamptz(6)
+  finEn               DateTime? @map("fin_en") @db.Timestamptz(6)
+
+  sesionLaboratorio SesionLaboratorio @relation(fields: [sesionLaboratorioId], references: [id], onDelete: Restrict)
+  estacion          Estacion          @relation(fields: [estacionId], references: [id], onDelete: Restrict)
+  usuario           Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([estacionId, inicioEn])
+  @@index([usuarioId])
+  @@map("sesiones_uso")
+}
+
+model Incidencia {
+  id             String           @id @default(uuid()) @db.Uuid
+  estacionId     String           @map("estacion_id") @db.Uuid
+  reportadaPorId String           @map("reportada_por_id") @db.Uuid
+  descripcion    String           @db.VarChar(1000)
+  estado         EstadoIncidencia @default(ABIERTA)
+  creadaEn       DateTime         @default(now()) @map("creada_en") @db.Timestamptz(6)
+  resueltaEn     DateTime?        @map("resuelta_en") @db.Timestamptz(6)
+
+  estacion       Estacion        @relation(fields: [estacionId], references: [id], onDelete: Restrict)
+  reportadaPor   Usuario         @relation(fields: [reportadaPorId], references: [id], onDelete: Restrict)
+  mantenimientos Mantenimiento[]
+
+  @@index([estacionId, estado])
+  @@map("incidencias")
+}
+
+model Mantenimiento {
+  id             String    @id @default(uuid()) @db.Uuid
+  estacionId     String    @map("estacion_id") @db.Uuid
+  incidenciaId   String?   @map("incidencia_id") @db.Uuid
+  realizadoPorId String    @map("realizado_por_id") @db.Uuid
+  descripcion    String    @db.VarChar(1000)
+  inicioEn       DateTime  @default(now()) @map("inicio_en") @db.Timestamptz(6)
+  finEn          DateTime? @map("fin_en") @db.Timestamptz(6)
+
+  estacion     Estacion    @relation(fields: [estacionId], references: [id], onDelete: Restrict)
+  incidencia   Incidencia? @relation(fields: [incidenciaId], references: [id], onDelete: SetNull)
+  realizadoPor Usuario     @relation(fields: [realizadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([estacionId])
+  @@map("mantenimientos")
+}
+
+/// Registro de auditoría inmutable (sin UPDATE ni DELETE para la aplicación).
+model Auditoria {
+  id        BigInt   @id @default(autoincrement())
+  usuarioId String?  @map("usuario_id") @db.Uuid
+  accion    String   @db.VarChar(60)
+  entidad   String   @db.VarChar(60)
+  entidadId String?  @map("entidad_id") @db.VarChar(60)
+  detalles  Json?    @db.JsonB
+  ip        String?  @db.VarChar(64)
+  creadoEn  DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([entidad, entidadId])
+  @@index([creadoEn])
+  @@map("auditoria")
+}

@@ -1,0 +1,178 @@
+/**
+ * Pruebas reales de Row Level Security.
+ * Se conectan con los privilegios REALES de ejecución (labcontrol_app) y con el rol
+ * propietario (labcontrol_migrator). Todo se ejecuta dentro de transacciones que se
+ * revierten: no modifica datos.
+ *
+ * Uso: npm run test:rls
+ */
+import "dotenv/config";
+import { Client } from "pg";
+
+type Resultado = { prueba: string; ok: boolean; detalle: string };
+const resultados: Resultado[] = [];
+
+function registrar(prueba: string, ok: boolean, detalle: string) {
+  resultados.push({ prueba, ok, detalle });
+}
+
+async function ctx(c: Client, usuarioId: string, contexto = "") {
+  await c.query("SELECT set_config('lc.usuario_id', $1, true), set_config('lc.contexto', $2, true)", [usuarioId, contexto]);
+}
+
+/** Ejecuta fn en una transacción con SAVEPOINT y devuelve el código de error SQL (o null). */
+async function intentar(c: Client, fn: () => Promise<unknown>): Promise<string | null> {
+  await c.query("SAVEPOINT p");
+  try {
+    await fn();
+    await c.query("RELEASE SAVEPOINT p");
+    return null;
+  } catch (e) {
+    await c.query("ROLLBACK TO SAVEPOINT p");
+    return (e as { code?: string }).code ?? "ERROR";
+  }
+}
+
+async function main() {
+  const app = new Client({ connectionString: process.env.DATABASE_URL });
+  const mig = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+  await app.connect();
+  await mig.connect();
+
+  // Identificadores de usuarios de demostración (lectura en contexto de mantenimiento)
+  await mig.query("BEGIN");
+  await mig.query("SELECT set_config('lc.contexto','mantenimiento',true)");
+  const us = await mig.query<{ id: string; rol: string }>("SELECT id, rol FROM usuarios WHERE activo ORDER BY rol");
+  await mig.query("ROLLBACK");
+  const admin = us.rows.find((r) => r.rol === "ADMINISTRADOR")!.id;
+  const ing = us.rows.find((r) => r.rol === "INGENIERO")!.id;
+
+  // 1. Atributos del rol de ejecución
+  const attrs = await app.query("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user");
+  registrar("Rol de ejecución sin SUPERUSER ni BYPASSRLS", !attrs.rows[0].rolsuper && !attrs.rows[0].rolbypassrls,
+    JSON.stringify(attrs.rows[0]));
+
+  await app.query("BEGIN");
+  // 2. Sin contexto: denegación por defecto
+  let r = await app.query("SELECT count(*)::int n FROM estaciones");
+  registrar("Sin contexto no se leen estaciones (denegación por defecto)", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  r = await app.query("SELECT count(*)::int n FROM usuarios");
+  registrar("Sin contexto no se leen usuarios", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+
+  // 3. Tabla técnica de Prisma
+  let cod = await intentar(app, () => app.query("SELECT * FROM _prisma_migrations"));
+  registrar("La aplicación no accede a _prisma_migrations", cod === "42501", `código=${cod}`);
+  cod = await intentar(app, () => app.query("CREATE TABLE intrusa (id int)"));
+  registrar("La aplicación no puede ejecutar DDL", cod === "42501", `código=${cod}`);
+
+  // 4. Ingeniero
+  await ctx(app, ing);
+  r = await app.query("SELECT count(*)::int n FROM usuarios");
+  registrar("Ingeniero solo ve su propio usuario", r.rows[0].n === 1, `filas=${r.rows[0].n}`);
+  r = await app.query("SELECT count(*)::int n FROM estaciones");
+  registrar("Ingeniero puede consultar estaciones", r.rows[0].n > 0, `filas=${r.rows[0].n}`);
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO estaciones (id, codigo, nombre, actualizado_en) VALUES (gen_random_uuid(), 'EST-X', 'X', now())"));
+  registrar("Ingeniero no puede registrar estaciones", cod === "42501", `código=${cod}`);
+  r = await app.query("UPDATE estaciones SET nombre = 'alterado'");
+  registrar("Ingeniero no puede modificar estaciones", r.rowCount === 0, `filas afectadas=${r.rowCount}`);
+  r = await app.query("UPDATE componentes SET marca = 'alterado'");
+  registrar("Ingeniero no puede modificar componentes", r.rowCount === 0, `filas afectadas=${r.rowCount}`);
+  r = await app.query("UPDATE usuarios SET rol = 'ADMINISTRADOR' WHERE id = $1", [ing]);
+  registrar("Ingeniero no puede elevar su propio rol", r.rowCount === 0, `filas afectadas=${r.rowCount}`);
+  r = await app.query("SELECT count(*)::int n FROM auditoria");
+  registrar("Ingeniero no consulta la auditoría", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  r = await app.query("SELECT count(*)::int n FROM codigos_otp");
+  registrar("Ingeniero no consulta códigos OTP", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  cod = await intentar(app, () => app.query("INSERT INTO sesiones_laboratorio (id, usuario_id) VALUES (gen_random_uuid(), $1)", [admin]));
+  registrar("Ingeniero no registra entradas a nombre de otro usuario", cod === "42501", `código=${cod}`);
+  cod = await intentar(app, () => app.query("DELETE FROM auditoria"));
+  registrar("Nadie puede borrar la auditoría (sin privilegio DELETE)", cod === "42501", `código=${cod}`);
+
+  // Variable de rol falsificada: no tiene efecto, el rol se deriva de la tabla usuarios
+  await app.query("SELECT set_config('lc.rol', 'ADMINISTRADOR', true)");
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO estaciones (id, codigo, nombre, actualizado_en) VALUES (gen_random_uuid(), 'EST-Y', 'Y', now())"));
+  registrar("Un rol inyectado en el contexto no otorga permisos", cod === "42501", `código=${cod}`);
+
+  // 5. Registros privados de otros usuarios
+  await ctx(app, admin);
+  // Independencia del estado actual: se cierran (dentro de esta transacción revertida)
+  // las entradas y usos abiertos que existan.
+  await app.query("UPDATE sesiones_uso SET fin_en = now() WHERE fin_en IS NULL");
+  await app.query("UPDATE sesiones_laboratorio SET salida_en = now() WHERE salida_en IS NULL");
+  await app.query("INSERT INTO sesiones_laboratorio (id, usuario_id) VALUES ('00000000-0000-4000-8000-000000000001', $1)", [admin]);
+  await ctx(app, ing);
+  r = await app.query("SELECT count(*)::int n FROM sesiones_laboratorio WHERE usuario_id = $1", [admin]);
+  registrar("Ingeniero no ve el historial de entradas de otros usuarios", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+
+  // 6. Ocupación simultánea
+  const est = (await app.query("SELECT id FROM estaciones WHERE codigo = 'EST-21'")).rows[0].id as string;
+  await app.query("INSERT INTO sesiones_laboratorio (id, usuario_id) VALUES ('00000000-0000-4000-8000-000000000002', $1)", [ing]);
+  await app.query("INSERT INTO sesiones_uso (id, sesion_laboratorio_id, estacion_id, usuario_id) VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000002', $1, $2)", [est, ing]);
+  await ctx(app, admin);
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO sesiones_uso (id, sesion_laboratorio_id, estacion_id, usuario_id) VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000001', $1, $2)", [est, admin]));
+  registrar("Se impide ocupar simultáneamente una estación", cod === "23505", `código=${cod}`);
+
+  // 7. Administrador
+  r = await app.query("SELECT count(*)::int n FROM usuarios");
+  registrar("Administrador consulta todos los usuarios", r.rows[0].n >= 2, `filas=${r.rows[0].n}`);
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO estaciones (id, codigo, nombre, actualizado_en) VALUES (gen_random_uuid(), 'EST-PRUEBA-RLS', 'Prueba', now())"));
+  registrar("Administrador puede registrar estaciones", cod === null, `código=${cod}`);
+  r = await app.query("SELECT count(*)::int n FROM auditoria");
+  registrar("Administrador consulta la auditoría", r.rows[0].n >= 1, `filas=${r.rows[0].n}`);
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO usuarios (id, correo, nombre) VALUES (gen_random_uuid(), 'alumno@unah.hn', 'Estudiante')"));
+  registrar("Se rechaza un correo estudiantil @unah.hn (CHECK)", cod === "23514", `código=${cod}`);
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO usuarios (id, correo, nombre) VALUES (gen_random_uuid(), 'alguien@gmail.com', 'Externo')"));
+  registrar("Se rechaza un correo externo (CHECK)", cod === "23514", `código=${cod}`);
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO usuarios (id, correo, nombre) VALUES (gen_random_uuid(), 'Docente@UNAH.edu.hn', 'Sin normalizar')"));
+  registrar("Se rechaza un correo sin normalizar (CHECK)", cod === "23514", `código=${cod}`);
+
+  // 8. Revocación inmediata
+  await app.query("UPDATE usuarios SET activo = false WHERE id = $1", [ing]);
+  await ctx(app, ing);
+  r = await app.query("SELECT count(*)::int n FROM estaciones");
+  registrar("Un usuario revocado pierde acceso inmediatamente", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  await app.query("ROLLBACK");
+
+  // 9. El contexto no se transfiere entre transacciones de la misma conexión (pool)
+  await app.query("BEGIN");
+  await ctx(app, admin);
+  await app.query("COMMIT");
+  await app.query("BEGIN");
+  r = await app.query("SELECT coalesce(current_setting('lc.usuario_id', true), '') v, (SELECT count(*)::int FROM usuarios) n");
+  registrar("El contexto se descarta al finalizar la transacción", r.rows[0].v === "" && r.rows[0].n === 0, `valor='${r.rows[0].v}', usuarios=${r.rows[0].n}`);
+  await app.query("ROLLBACK");
+
+  // 10. Propietario de las tablas también sujeto a RLS (FORCE)
+  await mig.query("BEGIN");
+  r = await mig.query("SELECT count(*)::int n FROM usuarios");
+  registrar("El propietario no omite las políticas (FORCE RLS)", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  await mig.query("ROLLBACK");
+
+  // 11. Todas las tablas de negocio con RLS habilitado y forzado
+  r = await app.query(`SELECT count(*)::int n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname <> '_prisma_migrations'
+       AND NOT (c.relrowsecurity AND c.relforcerowsecurity)`);
+  registrar("Todas las tablas de negocio tienen RLS habilitado y forzado", r.rows[0].n === 0, `sin RLS=${r.rows[0].n}`);
+
+  await app.end();
+  await mig.end();
+
+  const fallidas = resultados.filter((x) => !x.ok).length;
+  for (const x of resultados) console.log(`${x.ok ? "PASA " : "FALLA"} | ${x.prueba} (${x.detalle})`);
+  console.log(`\nTotal: ${resultados.length} · Pasan: ${resultados.length - fallidas} · Fallan: ${fallidas}`);
+  if (fallidas > 0) process.exitCode = 1;
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => setTimeout(() => process.exit(), 100));
