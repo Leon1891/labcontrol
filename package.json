@@ -1,0 +1,56 @@
+{
+  "name": "labcontrol",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sistema web de inventario, gestión y monitoreo de hardware para el laboratorio de Ingeniería en Sistemas de la UNAH Comayagua.",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "postinstall": "prisma generate",
+    "entorno": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/configurar-entorno.ps1",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio",
+    "test:rls": "tsx scripts/probar-rls.ts",
+    "test:flujo": "tsx scripts/probar-flujo.ts",
+    "captura": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/capturar-hardware.ps1"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "jose": "^6.2.19",
+    "lucide-react": "^1.84.0",
+    "next": "16.4.6",
+    "nodemailer": "^10.6.2",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "dotenv": "^18.0.10",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "prisma": "^7.10.1",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
+  }
+}

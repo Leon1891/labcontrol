@@ -1,0 +1,37 @@
+# Dependencias
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js
+/.next/
+/out/
+/build
+*.tsbuildinfo
+next-env.d.ts
+
+# Cliente Prisma generado
+/src/generated/
+
+# Variables de entorno (solo se versiona .env.example)
+.env*
+!.env.example
+
+# Capturas de hardware locales (pueden contener números de serie)
+/capturas/
+*.captura.json
+
+# Evidencias y entregables generados
+/entrega/
+/tmp/
+
+# Varios
+.DS_Store
+*.pem
+*.log
+npm-debug.log*
+.vscode/*
+!.vscode/extensions.json
+
+# Configuración local del asistente
+/.claude/
