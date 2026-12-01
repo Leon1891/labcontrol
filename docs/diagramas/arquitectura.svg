@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1200" height="700" fill="#FAFBFC"/>
+  <text x="40" y="52" font-size="26" font-weight="600" fill="#142B49">LabControl — Arquitectura monolítica modular</text>
+  <text x="40" y="80" font-size="15" fill="#5B6B80">Despliegue previsto en el VPS del laboratorio · desarrollo y pruebas locales</text>
+  <defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5B6B80"/></marker></defs>
+
+  <!-- Clientes -->
+  <rect x="40" y="120" width="250" height="110" rx="14" fill="#fff" stroke="#E3E9F1" stroke-width="2"/>
+  <text x="60" y="155" font-size="17" font-weight="600" fill="#142B49">Navegador del docente</text>
+  <text x="60" y="182" font-size="14" fill="#5B6B80">Teléfono (QR) o PC</text>
+  <text x="60" y="205" font-size="14" fill="#5B6B80">Cookies HttpOnly · SameSite</text>
+
+  <rect x="40" y="470" width="250" height="130" rx="14" fill="#fff" stroke="#E3E9F1" stroke-width="2"/>
+  <text x="60" y="505" font-size="17" font-weight="600" fill="#142B49">PC a inventariar</text>
+  <text x="60" y="532" font-size="14" fill="#5B6B80">capturar-hardware.ps1</text>
+  <text x="60" y="555" font-size="14" fill="#5B6B80">PowerShell + CIM (solo lectura)</text>
+  <text x="60" y="578" font-size="14" fill="#5B6B80">JSON normalizado</text>
+
+  <!-- App -->
+  <rect x="380" y="110" width="440" height="500" rx="18" fill="#fff" stroke="#142B49" stroke-width="2.5"/>
+  <rect x="380" y="110" width="440" height="50" rx="18" fill="#142B49"/>
+  <rect x="380" y="140" width="440" height="20" fill="#142B49"/>
+  <text x="400" y="143" font-size="18" font-weight="600" fill="#fff">Next.js 16 · React 19 · TypeScript</text>
+  <g font-size="14">
+    <rect x="405" y="180" width="390" height="54" rx="10" fill="#EEF2F8"/>
+    <text x="420" y="203" font-weight="600" fill="#142B49">proxy.ts</text>
+    <text x="420" y="223" fill="#5B6B80">Verificación optimista del JWT · renovación</text>
+    <rect x="405" y="246" width="390" height="74" rx="10" fill="#EEF2F8"/>
+    <text x="420" y="269" font-weight="600" fill="#142B49">Interfaz (Server Components)</text>
+    <text x="420" y="289" fill="#5B6B80">Acceso · Inicio · Laboratorio (mapa SVG)</text>
+    <text x="420" y="308" fill="#5B6B80">Inventario · Ficha técnica · Historial · Administración</text>
+    <rect x="405" y="332" width="390" height="54" rx="10" fill="#EEF2F8"/>
+    <text x="420" y="355" font-weight="600" fill="#142B49">Server Actions + validación Zod</text>
+    <text x="420" y="375" fill="#5B6B80">inventario · laboratorio · administración · acceso OTP</text>
+    <rect x="405" y="398" width="390" height="54" rx="10" fill="#EEF2F8"/>
+    <text x="420" y="421" font-weight="600" fill="#142B49">API</text>
+    <text x="420" y="441" fill="#5B6B80">POST /api/capturas (Bearer temporal) · /api/auth/renovar</text>
+    <rect x="405" y="464" width="390" height="120" rx="10" fill="#F6EFD6"/>
+    <text x="420" y="487" font-weight="600" fill="#142B49">Núcleo (src/lib)</text>
+    <text x="420" y="508" fill="#5B6B80">auth: JWT (jose), OTP HMAC, sesiones revocables</text>
+    <text x="420" y="528" fill="#5B6B80">db: Prisma 7 + conContexto() → contexto RLS</text>
+    <text x="420" y="548" fill="#5B6B80">correo: solo @unah.edu.hn · hardware: esquema</text>
+    <text x="420" y="568" fill="#5B6B80">auditoría · formato America/Tegucigalpa</text>
+  </g>
+
+  <!-- DB -->
+  <rect x="910" y="300" width="250" height="230" rx="14" fill="#fff" stroke="#E3E9F1" stroke-width="2"/>
+  <ellipse cx="1035" cy="330" rx="90" ry="16" fill="#9BD3AE" opacity=".5"/>
+  <text x="930" y="372" font-size="17" font-weight="600" fill="#142B49">PostgreSQL 17</text>
+  <text x="930" y="398" font-size="14" fill="#5B6B80">Docker Compose · volumen propio</text>
+  <text x="930" y="421" font-size="14" fill="#5B6B80">14 tablas · RLS forzado</text>
+  <text x="930" y="444" font-size="14" fill="#5B6B80">rol app sin BYPASSRLS</text>
+  <text x="930" y="467" font-size="14" fill="#5B6B80">migraciones Prisma + SQL</text>
+  <text x="930" y="490" font-size="14" fill="#5B6B80">fechas UTC (timestamptz)</text>
+
+  <rect x="910" y="130" width="250" height="110" rx="14" fill="#fff" stroke="#E3E9F1" stroke-width="2"/>
+  <text x="930" y="165" font-size="17" font-weight="600" fill="#142B49">Correo SMTP</text>
+  <text x="930" y="192" font-size="14" fill="#5B6B80">Desarrollo: Mailpit (local)</text>
+  <text x="930" y="215" font-size="14" fill="#5B6B80">Producción: Brevo / institucional</text>
+
+  <g stroke="#5B6B80" stroke-width="2" fill="none" marker-end="url(#f)">
+    <path d="M290 175 H375"/>
+    <path d="M290 535 H340 V425 H400"/>
+    <path d="M820 420 H905"/>
+    <path d="M820 185 H905"/>
+  </g>
+  <g font-size="13" fill="#5B6B80">
+    <text x="296" y="166">HTTPS</text>
+    <text x="300" y="458">JSON</text>
+    <text x="828" y="410">SQL</text>
+    <text x="828" y="176">OTP</text>
+  </g>
+  <text x="40" y="660" font-size="13" fill="#8A97A8">Sin microservicios, sin Supabase/Firebase/Vercel, sin servicios externos de pago obligatorios.</text>
+</svg>
