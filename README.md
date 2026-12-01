@@ -101,6 +101,6 @@ Resultados en [docs/PRUEBAS.md](docs/PRUEBAS.md).
 
 ## Autoría
 
-Proyecto del equipo académico de Arquitectura de Computadoras, Ingeniería en Sistemas, UNAH Comayagua (cinco integrantes). Iniciativa, arquitectura y desarrollo técnico principal: Dorian Alberto Sobalvarro Mejía.
+Proyecto desarrollado en conjunto por el equipo académico de Arquitectura de Computadoras, Ingeniería en Sistemas, UNAH Comayagua (cinco integrantes).
 
 El logotipo de la UNAH es propiedad de la Universidad Nacional Autónoma de Honduras y no se incluye en este repositorio; debe colocarse en `public/brand/` desde una fuente institucional autorizada.
