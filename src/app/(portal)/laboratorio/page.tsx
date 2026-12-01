@@ -1,0 +1,19 @@
+import type { Metadata } from "next";
+import { requerirUsuario } from "@/lib/auth/sesion";
+import { estacionesLaboratorio, sesionLaboratorioAbierta } from "@/lib/consultas";
+import { hora } from "@/lib/formato";
+import { Encabezado } from "@/components/ui";
+import { MapaLaboratorio } from "./mapa";
+
+export const metadata: Metadata = { title: "Laboratorio" };
+
+export default async function PaginaLaboratorio({ searchParams }: PageProps<"/laboratorio">) {
+  const u = await requerirUsuario();
+  const [estaciones, sesion, sp] = await Promise.all([estacionesLaboratorio(u), sesionLaboratorioAbierta(u), searchParams]);
+  return (
+    <div className="aparecer">
+      <Encabezado titulo="Laboratorio" descripcion="Selecciona las computadoras directamente en el plano." />
+      <MapaLaboratorio estaciones={estaciones} entradaAbierta={sesion ? hora(sesion.entradaEn) : null} modoFalla={sp.falla === "1"} />
+    </div>
+  );
+}
