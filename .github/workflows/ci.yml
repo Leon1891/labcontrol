@@ -1,0 +1,82 @@
+# Integración continua de LabControl.
+# Repositorio público: sin secretos, permisos mínimos y solo el evento pull_request
+# (nunca pull_request_target), por lo que el código de contribuciones externas se
+# ejecuta sin credenciales. No despliega nada.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Entorno efímero (.env con secretos aleatorios, solo para esta ejecución)
+        run: bash scripts/ci-entorno.sh
+
+      - name: Instalación reproducible
+        run: npm ci
+
+      - name: Esquema Prisma
+        run: npm run db:validate
+
+      - name: TypeScript
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Pruebas unitarias
+        run: npm test
+
+      - name: PostgreSQL 17 y buzón local
+        run: docker compose up -d --wait
+
+      - name: Migraciones
+        run: npm run db:migrate
+
+      - name: Seed sintético (dos veces para comprobar idempotencia)
+        run: |
+          npm run db:seed
+          npm run db:seed
+
+      - name: Pruebas de Row Level Security
+        run: npm run test:rls
+
+      - name: Compilación de producción
+        run: npm run build
+
+      - name: Pruebas funcionales contra el servidor
+        run: |
+          npm start > servidor.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fs -o /dev/null http://localhost:3000/acceso && break
+            sleep 1
+          done
+          npm run test:flujo
+
+      - name: Registro del servidor (si algo falla)
+        if: failure()
+        run: tail -n 100 servidor.log || true
