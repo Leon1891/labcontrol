@@ -34,14 +34,14 @@ async function main() {
   }
   registrar("Normalización de correo (minúsculas y espacios)", normalizarCorreo("  Docente@UNAH.edu.HN ") === "docente@unah.edu.hn");
 
-  // 2. Esquema de captura con el JSON real generado por el script (si existe localmente)
-  const archivo = "capturas/ext-prueba-01.captura.json";
-  if (existsSync(archivo)) {
+  // 2. Esquema de captura. Usa la captura real local si existe (capturas/ no se versiona porque
+  //    contiene números de serie) y, si no, la captura sintética versionada para CI y colaboradoras.
+  const archivoLocal = "capturas/ext-prueba-01.captura.json";
+  const archivo = existsSync(archivoLocal) ? archivoLocal : "tests/fixtures/captura-sintetica.json";
+  {
     const json = JSON.parse(readFileSync(archivo, "utf8").replace(/^﻿/, ""));
     const v = capturaSchema.safeParse(json);
-    registrar("El JSON real del script cumple el esquema de captura", v.success, v.success ? "" : JSON.stringify(v.error.issues[0]));
-  } else {
-    registrar("El JSON real del script cumple el esquema de captura", false, "No existe capturas/ext-prueba-01.captura.json");
+    registrar(`El JSON de captura (${archivo}) cumple el esquema`, v.success, v.success ? "" : JSON.stringify(v.error.issues[0]));
   }
   registrar("El esquema rechaza un formato desconocido", !capturaSchema.safeParse({ formato: "otro" }).success);
 
@@ -56,10 +56,8 @@ async function main() {
   registrar("Captura con JSON inválido → 400", r.status === 400, `HTTP ${r.status}`);
   r = await post(JSON.stringify({ formato: "otro" }), `Bearer ${"A".repeat(43)}`);
   registrar("Captura con formato incorrecto → 422", r.status === 422, `HTTP ${r.status}`);
-  if (existsSync(archivo)) {
-    r = await post(readFileSync(archivo, "utf8"), `Bearer ${"A".repeat(43)}`);
-    registrar("Captura válida con token inexistente → 401", r.status === 401, `HTTP ${r.status}`);
-  }
+  r = await post(readFileSync(archivo, "utf8"), `Bearer ${"A".repeat(43)}`);
+  registrar("Captura válida con token inexistente → 401", r.status === 401, `HTTP ${r.status}`);
   r = await post("x".repeat(70 * 1024), `Bearer ${"A".repeat(43)}`);
   registrar("Captura que excede 64 KB → 413", r.status === 413, `HTTP ${r.status}`);
 
