@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Vulnerabilidad de seguridad
+    url: https://github.com/Leon1891/labcontrol/security/policy
+    about: No publique vulnerabilidades en Issues; siga SECURITY.md.
