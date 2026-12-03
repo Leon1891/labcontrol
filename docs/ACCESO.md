@@ -78,7 +78,7 @@ La autorización dura 30 minutos y sirve una sola vez.
 
 ## 4. Entrar desde un teléfono (opcional)
 
-El teléfono debe estar en la **misma red Wi‑Fi** que la computadora. Abra `http://<IP de la computadora>:3000`; en la red actual la IP es `192.168.1.7`. Si no abre, Windows puede estar bloqueando el puerto 3000 en el firewall. Permitirlo es una decisión del usuario y no se hizo automáticamente.
+El teléfono debe estar en la **misma red Wi‑Fi** que la computadora. Abra `http://<IP de la computadora>:3000`. Si no abre, Windows puede estar bloqueando el puerto 3000 en el firewall. Permitirlo es una decisión del usuario y no se hizo automáticamente.
 
 ## 5. Detener el sistema
 

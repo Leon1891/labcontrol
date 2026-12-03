@@ -35,3 +35,18 @@ npm-debug.log*
 
 # Configuración local del asistente
 /.claude/
+
+# Datos institucionales: el repositorio es PÚBLICO.
+# El Excel definitivo del inventario, exportaciones y respaldos nunca se versionan.
+/datos-privados/
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.sql
+!prisma/migrations/**/*.sql
+*.dump
+*.backup
+# Excepción: archivos sintéticos de prueba explícitos
+!docs/recursos/*sintetico*.xlsx
+!tests/**/*sintetico*.xlsx
