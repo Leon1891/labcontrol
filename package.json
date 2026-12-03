@@ -21,7 +21,10 @@
     "db:studio": "prisma studio",
     "test:rls": "tsx scripts/probar-rls.ts",
     "test:flujo": "tsx scripts/probar-flujo.ts",
-    "captura": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/capturar-hardware.ps1"
+    "captura": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/capturar-hardware.ps1",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:validate": "prisma validate"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -51,6 +54,7 @@
     "prisma": "^7.10.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }
