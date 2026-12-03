@@ -88,6 +88,7 @@ Monolito modular Next.js (detalle en [ARQUITECTURA.md](ARQUITECTURA.md)):
 | D10 | No hay reportes administrativos ni exportación. | Media | INV-09, ACC-09 |
 | D11 | `docs/ACCESO.md` mencionaba la IP privada de la red doméstica de desarrollo. | Baja | **Resuelto** (se reemplazó por un marcador) |
 | D12 | La distribución del mapa es **provisional** (`src/lib/mapa.ts`). | Baja (dependencia externa) | INV-13 |
+| D13 | `npm run typecheck` fallaba en un **clon nuevo** (`Cannot find name 'PageProps'`): los tipos globales de rutas de Next.js 16 solo existían después de `next dev` o `next build`. Lo detectó el primer CI. | Media (reproducibilidad) | **Resuelto:** `typecheck` ejecuta ahora `next typegen && tsc --noEmit` |
 
 **Rendimiento:** adecuado para un laboratorio (~20 estaciones). Las páginas se renderizan por petición; Prisma usa un pool de 10 conexiones. No se detectaron consultas N+1 críticas en `consultas.ts`. No se hicieron pruebas de carga.
 
