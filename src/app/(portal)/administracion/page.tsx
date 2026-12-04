@@ -4,6 +4,7 @@ import { Printer } from "lucide-react";
 import { requerirAdmin } from "@/lib/auth/sesion";
 import { conContexto } from "@/lib/db";
 import { env } from "@/lib/env";
+import { listarDominios } from "@/lib/correo";
 import { fechaHora } from "@/lib/formato";
 import { cambiarRol, revocarAcceso } from "@/app/acciones/administracion";
 import { Encabezado, Insignia } from "@/components/ui";
@@ -28,7 +29,7 @@ export default async function PaginaAdministracion() {
 
       <section className="tarjeta mb-5 p-5">
         <h2 className="mb-1 text-[15px] font-semibold">Autorizar acceso</h2>
-        <p className="mb-4 text-xs text-sutil">Solo correos docentes @unah.edu.hn. Las cuentas estudiantiles (@unah.hn) y externas se rechazan.</p>
+          <p className="mb-4 text-xs text-sutil">Solo correos docentes {listarDominios(env().DOMINIOS_DOCENTES)}. Las cuentas estudiantiles y externas se rechazan.</p>
         <FormularioAutorizar dominios={env().DOMINIOS_DOCENTES} />
       </section>
 
@@ -40,18 +41,20 @@ export default async function PaginaAdministracion() {
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                   {x.nombre}
-                  <Insignia tono={x.rol === "ADMINISTRADOR" ? "dorado" : "neutro"}>{x.rol === "ADMINISTRADOR" ? "Administrador" : "Ingeniero"}</Insignia>
+                  <Insignia tono={x.rol === "ADMINISTRADOR" ? "dorado" : "neutro"}>{x.rol === "ADMINISTRADOR" ? "Administrador" : x.rol === "INGENIERO" ? "Ingeniero" : "Estudiante"}</Insignia>
                   {!x.activo && <Insignia tono="aviso">Revocado</Insignia>}
                 </p>
                 <p className="truncate text-xs text-tenue">{x.correo}{x.revocadoEn ? ` · revocado ${fechaHora(x.revocadoEn)}` : ""}</p>
               </div>
               {x.id !== u.id && x.activo && (
                 <div className="flex gap-2">
-                  <form action={cambiarRol}>
-                    <input type="hidden" name="usuarioId" value={x.id} />
-                    <input type="hidden" name="rol" value={x.rol === "ADMINISTRADOR" ? "INGENIERO" : "ADMINISTRADOR"} />
-                    <button className="boton-secundario px-3 py-1.5 text-xs">{x.rol === "ADMINISTRADOR" ? "Hacer ingeniero" : "Hacer administrador"}</button>
-                  </form>
+                  {x.rol !== "ESTUDIANTE" && (
+                    <form action={cambiarRol}>
+                      <input type="hidden" name="usuarioId" value={x.id} />
+                      <input type="hidden" name="rol" value={x.rol === "ADMINISTRADOR" ? "INGENIERO" : "ADMINISTRADOR"} />
+                      <button className="boton-secundario px-3 py-1.5 text-xs">{x.rol === "ADMINISTRADOR" ? "Hacer ingeniero" : "Hacer administrador"}</button>
+                    </form>
+                  )}
                   <form action={revocarAcceso}>
                     <input type="hidden" name="usuarioId" value={x.id} />
                     <button className="boton-secundario px-3 py-1.5 text-xs text-ocupada-tinta">Revocar acceso</button>

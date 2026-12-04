@@ -173,6 +173,32 @@ async function main() {
        AND NOT (c.relrowsecurity AND c.relforcerowsecurity)`);
   registrar("Todas las tablas de negocio tienen RLS habilitado y forzado", r.rows[0].n === 0, `sin RLS=${r.rows[0].n}`);
 
+    // 12. ACC-01: el ESTUDIANTE usa el mapa y registra su uso, pero no ve el inventario detallado
+  await app.query("BEGIN");
+  await ctx(app, admin);
+  const estudiante = (await app.query(
+    "INSERT INTO usuarios (id, correo, nombre, rol) VALUES (gen_random_uuid(), 'demo.estudiante@unah.hn', 'Estudiante', 'ESTUDIANTE') RETURNING id",
+  )).rows[0].id as string;
+  await ctx(app, ing);
+  r = await app.query("SELECT count(*)::int n FROM componentes");
+  registrar("El personal sigue consultando el inventario", r.rows[0].n > 0, `filas=${r.rows[0].n}`);
+  await ctx(app, estudiante);
+  r = await app.query("SELECT count(*)::int n FROM estaciones");
+  registrar("Estudiante consulta las estaciones del mapa", r.rows[0].n > 0, `filas=${r.rows[0].n}`);
+  for (const tabla of ["componentes", "asignaciones_componentes", "capturas_hardware", "mantenimientos"]) {
+    r = await app.query(`SELECT count(*)::int n FROM ${tabla}`);
+    registrar(`Estudiante no consulta ${tabla}`, r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  }
+  r = await app.query("SELECT count(*)::int n FROM usuarios");
+  registrar("Estudiante solo ve su propio usuario", r.rows[0].n === 1, `filas=${r.rows[0].n}`);
+  r = await app.query("UPDATE usuarios SET rol = 'ADMINISTRADOR' WHERE id = $1", [estudiante]);
+  registrar("Estudiante no puede cambiar su rol", r.rowCount === 0, `filas afectadas=${r.rowCount}`);
+  cod = await intentar(app, () => app.query("INSERT INTO sesiones_laboratorio (id, usuario_id) VALUES (gen_random_uuid(), $1)", [estudiante]));
+  registrar("Estudiante registra su propia entrada", cod === null, `código=${cod}`);
+  cod = await intentar(app, () => app.query("INSERT INTO sesiones_laboratorio (id, usuario_id) VALUES (gen_random_uuid(), $1)", [ing]));
+  registrar("Estudiante no registra entradas a nombre de otro", cod === "42501", `código=${cod}`);
+  await app.query("ROLLBACK");
+  
   await app.end();
   await mig.end();
 

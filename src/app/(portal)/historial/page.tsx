@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { requerirUsuario } from "@/lib/auth/sesion";
+import { requerirPersonal } from "@/lib/auth/sesion";
 import { historial } from "@/lib/consultas";
 import { TIPO_COMPONENTE } from "@/lib/estado";
 import { fechaHora } from "@/lib/formato";
@@ -17,7 +17,7 @@ const PESTANAS = [
 ] as const;
 
 export default async function PaginaHistorial({ searchParams }: PageProps<"/historial">) {
-  const u = await requerirUsuario();
+  const u = await requerirPersonal();
   const sp = await searchParams;
   const pestana = PESTANAS.find((p) => p.id === sp.ver)?.id ?? "entradas";
   const h = await historial(u);

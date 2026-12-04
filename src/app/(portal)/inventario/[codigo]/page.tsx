@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Cpu, HardDrive, MemoryStick, Monitor, Pencil, ScanLine, Unlink } from "lucide-react";
-import { requerirUsuario } from "@/lib/auth/sesion";
+import { requerirPersonal } from "@/lib/auth/sesion";
 import { fichaEstacion, listarComponentes } from "@/lib/consultas";
 import { capturaSchema, type Captura } from "@/lib/hardware";
 import { ESTADO_ADMIN, estadoVisual, TIPO_COMPONENTE } from "@/lib/estado";
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/inventario/[codig
 }
 
 export default async function FichaTecnica({ params, searchParams }: PageProps<"/inventario/[codigo]">) {
-  const u = await requerirUsuario();
+  const u = await requerirPersonal();
   const codigo = decodeURIComponent((await params).codigo).toUpperCase();
   const sp = await searchParams;
   const e = await fichaEstacion(u, codigo);
