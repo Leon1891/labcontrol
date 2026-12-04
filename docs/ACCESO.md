@@ -38,7 +38,7 @@ LabControl **no usa contraseñas**. Se entra con un correo institucional docente
    | `ingeniero.demo@unah.edu.hn` | Ingeniero | Consultar, usar computadoras, registrar entrada y salida, reportar fallas |
 
 2. Pulse **Enviar código**.
-3. Abra el buzón de pruebas <http://localhost:8025>. Verá el correo **“Código de acceso LabControl: ######”**.
+3. Abra el buzón de pruebas <http://localhost:8025>. Verá el correo **“[Desarrollo] Tu código de acceso a LabControl”**; el código de 6 dígitos está dentro del mensaje (no en el asunto, para que no se vea en las notificaciones).
 4. Copie los 6 dígitos, vuelva a LabControl, escríbalos y pulse **Verificar y entrar**.
 
 Reglas del código:
