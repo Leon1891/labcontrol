@@ -41,8 +41,13 @@ export default async function PaginaHistorial({ searchParams }: PageProps<"/hist
               }));
 
   return (
-    <div className="aparecer">
-      <Encabezado titulo="Historial" descripcion="Registro completo del laboratorio." />
+    <div className="aparecer">            
+    <Encabezado
+        titulo="Historial"
+        descripcion="Registro completo del laboratorio."
+        acciones={<Link href="/reportes/uso" className="boton-secundario">Reportes de uso</Link>}
+      />
+
       <nav aria-label="Tipo de historial" className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
         {PESTANAS.map((p) => (
           <Link key={p.id} href={`/historial?ver=${p.id}`} aria-current={p.id === pestana ? "page" : undefined}

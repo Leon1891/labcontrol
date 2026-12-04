@@ -109,3 +109,28 @@ export async function misUsos(u: UsuarioActual, limite = 5) {
     }),
   );
 }
+
+/**
+ * ACC-09: usos que se TRASLAPAN con el rango (los abiertos cuentan hasta ahora), más la lista
+ * de estaciones del laboratorio, para el reporte de ocupación.
+ */
+export async function usosParaReporte(u: UsuarioActual, desde: string, hasta: string) {
+  const { inicio, fin } = rangoHonduras(desde, hasta);
+  return conContexto({ usuarioId: u.id }, async (tx) => {
+    const [usos, estaciones] = await Promise.all([
+      tx.sesionUso.findMany({
+        where: { inicioEn: { lt: fin }, OR: [{ finEn: null }, { finEn: { gt: inicio } }] },
+        select: { usuarioId: true, inicioEn: true, finEn: true, estacion: { select: { codigo: true } } },
+      }),
+      tx.estacion.findMany({ where: { esExterna: false, laboratorioId: { not: null } }, orderBy: { codigo: "asc" }, select: { codigo: true } }),
+    ]);
+    const mapa = await personas(tx, [...new Set<string>(usos.map((x) => x.usuarioId))]);
+    const ahora = new Date();
+    return {
+      rango: { inicio, fin },
+      estaciones: estaciones.map((e) => e.codigo),
+      personas: mapa.size,
+      registros: usos.map((x) => ({ estacion: x.estacion.codigo, rol: mapa.get(x.usuarioId)?.rol ?? null, inicio: x.inicioEn, fin: x.finEn ?? ahora })),
+    };
+  });
+}
