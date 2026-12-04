@@ -13,7 +13,12 @@ export default async function PaginaLaboratorio({ searchParams }: PageProps<"/la
   return (
     <div className="aparecer">
       <Encabezado titulo="Laboratorio" descripcion="Selecciona las computadoras directamente en el plano." />
-      <MapaLaboratorio estaciones={estaciones} entradaAbierta={sesion ? hora(sesion.entradaEn) : null} modoFalla={sp.falla === "1"} />
+            <MapaLaboratorio
+        estaciones={estaciones}
+        entradaAbierta={sesion ? hora(sesion.entradaEn) : null}
+        modoFalla={sp.falla === "1"}
+        actualizado={hora(new Date())}
+      />
     </div>
   );
 }

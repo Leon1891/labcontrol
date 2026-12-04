@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, DoorOpen, Loader2, LogIn, LogOut, MousePointerClick, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, DoorOpen, FileText, Loader2, LogIn, LogOut, MousePointerClick, RefreshCw, X } from "lucide-react";
 import { MAPA } from "@/lib/mapa";
 import { ESTADO_VISUAL, type EstadoVisual } from "@/lib/estado";
 import type { EstacionMapa } from "@/lib/consultas";
@@ -13,18 +14,35 @@ const RELLENO: Record<EstadoVisual, { fondo: string; borde: string; texto: strin
   ocupada: { fondo: "#FBEEEE", borde: "#E9A1A1", texto: "#8C3B3B" },
   falla: { fondo: "#FCF6E3", borde: "#F0D58C", texto: "#7A5D12" },
   mantenimiento: { fondo: "#F1F3F6", borde: "#C5CDD8", texto: "#4A5566" },
+  fuera_servicio: { fondo: "#E2E6EC", borde: "#4A5566", texto: "#2E3744" },
 };
 
-const ETIQUETA_CORTA: Record<EstadoVisual, string> = { disponible: "Libre", ocupada: "En uso", falla: "Falla", mantenimiento: "Mant." };
+const ETIQUETA_CORTA: Record<EstadoVisual, string> = { disponible: "Libre", ocupada: "En uso", falla: "Falla", mantenimiento: "Mant.", fuera_servicio: "Fuera" };
 
-type Props = { estaciones: EstacionMapa[]; entradaAbierta: string | null; modoFalla: boolean };
+/** ACC-07: el mapa se actualiza solo mientras la pestaña está visible. */
+const ACTUALIZAR_CADA_MS = 20_000;
 
-export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla }: Props) {
+type Props = { estaciones: EstacionMapa[]; entradaAbierta: string | null; modoFalla: boolean; actualizado: string };
+
+export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla, actualizado }: Props) {
   const router = useRouter();
   const [seleccion, setSeleccion] = useState<string[]>([]);
   const [resultado, setResultado] = useState<EstadoAccion | null>(null);
   const [pendiente, iniciar] = useTransition();
   const [falla, setFalla] = useState<{ abierta: boolean; texto: string }>({ abierta: modoFalla, texto: "" });
+
+  // Refresco periódico (re-consulta el servidor sin recargar la página ni perder la selección).
+  useEffect(() => {
+    const refrescar = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    const id = setInterval(refrescar, ACTUALIZAR_CADA_MS);
+    document.addEventListener("visibilitychange", refrescar);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", refrescar);
+    };
+  }, [router]);
 
   const porId = useMemo(() => new Map(estaciones.map((e) => [e.id, e])), [estaciones]);
   const seleccionadas = seleccion.map((id) => porId.get(id)).filter((e): e is EstacionMapa => Boolean(e));
@@ -47,7 +65,7 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla }: Props
   const disponiblesSel = seleccionadas.filter((e) => e.estado === "disponible");
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="tarjeta p-3 sm:p-4">
         <svg viewBox={`0 0 ${MAPA.ancho} ${MAPA.alto}`} className="mx-auto block h-auto w-full max-w-[440px] select-none" role="group" aria-label="Plano del laboratorio en forma de L">
           <polygon points={MAPA.contorno} fill="#FFFFFF" stroke="#C9D3E0" strokeWidth="3" strokeLinejoin="round" />
@@ -84,7 +102,7 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla }: Props
                 }}
                 className="cursor-pointer outline-none [&:focus-visible>rect]:stroke-[#142B49]"
               >
-                <rect x={e.posX} y={e.posY} width={ancho} height={alto} rx="7" fill={sel ? "#E7F0FB" : c.fondo} stroke={sel ? "#3E6DAE" : c.borde} strokeWidth={sel ? 2.5 : 1.5} style={{ transition: "all .15s" }} />
+                <rect x={e.posX} y={e.posY} width={ancho} height={alto} rx="7" fill={sel ? "#E7F0FB" : c.fondo} stroke={sel ? "#3E6DAE" : c.borde} strokeWidth={sel ? 2.5 : 1.5} strokeDasharray={!sel && e.estado === "fuera_servicio" ? "4 3" : undefined} style={{ transition: "all .15s" }} />
                 <text x={e.posX + ancho / 2} y={e.posY + 13.5} textAnchor="middle" fontSize="12" fontWeight="650" fill={sel ? "#142B49" : c.texto}>{e.numero}</text>
                 <text x={e.posX + ancho / 2} y={e.posY + 25} textAnchor="middle" fontSize="8.5" fill={sel ? "#142B49" : c.texto}>
                   {sel ? "Elegida" : `${ESTADO_VISUAL[e.estado].simbolo} ${ETIQUETA_CORTA[e.estado]}`}
@@ -102,6 +120,9 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla }: Props
           <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-full bg-dorado" />En uso por ti</li>
         </ul>
         <p className="mt-2 text-center text-[11px] text-sutil">Distribución provisional: posiciones sujetas a confirmación.</p>
+        <p className="mt-1 flex items-center justify-center gap-1.5 text-[11px] text-sutil" role="status">
+          <RefreshCw className="size-3" aria-hidden /> Actualizado a las {actualizado} · se actualiza solo cada {ACTUALIZAR_CADA_MS / 1000} s
+        </p>
       </div>
 
       <div className="flex flex-col gap-4">
@@ -154,6 +175,8 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla }: Props
               ))}
             </ul>
           )}
+
+          {!falla.abierta && seleccionadas.length === 1 && <DetalleEstacion e={seleccionadas[0]} />}
 
           {falla.abierta ? (
             <form
@@ -215,5 +238,33 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla }: Props
         </section>
       </div>
     </div>
+  );
+}
+
+/** ACC-07: información de la estación seleccionada (el mapa solo es visible para el personal). */
+function DetalleEstacion({ e }: { e: EstacionMapa }) {
+  const v = ESTADO_VISUAL[e.estado];
+  return (
+    <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-xl bg-niebla px-3 py-3 text-xs">
+      <dt className="text-sutil">Estación</dt>
+      <dd className="font-medium">{e.nombre}</dd>
+      <dt className="text-sutil">Estado</dt>
+      <dd><span className={`rounded-md px-1.5 py-0.5 font-medium ${v.chip}`}>{v.simbolo} {v.etiqueta}</span></dd>
+      {e.ubicacion && (
+        <>
+          <dt className="text-sutil">Ubicación</dt>
+          <dd>{e.ubicacion}</dd>
+        </>
+      )}
+      <dt className="text-sutil">En uso por</dt>
+      <dd>{e.usoPropioId ? "Ti" : (e.ocupadaPor ?? (e.estado === "ocupada" ? "Otra persona" : "Nadie"))}</dd>
+      <dt className="text-sutil">Incidencias</dt>
+      <dd>{e.incidenciasAbiertas === 0 ? "Ninguna abierta" : `${e.incidenciasAbiertas} sin resolver`}</dd>
+      <dd className="col-span-2 mt-1">
+        <Link href={`/inventario/${encodeURIComponent(e.codigo)}`} className="inline-flex items-center gap-1 font-medium text-institucional hover:underline">
+          <FileText className="size-3.5" aria-hidden /> Ver ficha técnica
+        </Link>
+      </dd>
+    </dl>
   );
 }

@@ -25,7 +25,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
     { etiqueta: "Disponibles", valor: conteo("disponible"), estado: "disponible" },
     { etiqueta: "Ocupadas", valor: conteo("ocupada"), estado: "ocupada" },
     { etiqueta: "Con falla", valor: conteo("falla"), estado: "falla" },
-    { etiqueta: "Mantenimiento", valor: conteo("mantenimiento"), estado: "mantenimiento" },
+    { etiqueta: "Mantenimiento o baja", valor: conteo("mantenimiento") + conteo("fuera_servicio"), estado: "mantenimiento" },
   ];
   const primerNombre = u.nombre.split(" ")[0];
 

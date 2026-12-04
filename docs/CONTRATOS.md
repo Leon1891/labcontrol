@@ -93,8 +93,8 @@ Teléfono / PC ──HTTPS──► Next.js 16 (un solo proceso)
 | Concepto | Valores | Fuente | Visual (mapa) |
 | --- | --- | --- | --- |
 | Estado administrativo de la estación (`EstadoEstacion`) | `OPERATIVA`, `FALLA`, `MANTENIMIENTO`, `BAJA` | C1 | — |
-| Estado visual (`EstadoVisual`, `src/lib/estado.ts`) | `disponible` (verde), `ocupada` (rojo), `falla` (ámbar), `mantenimiento` (gris; incluye `BAJA`, es decir, fuera de servicio) | Derivado | Siempre símbolo + texto, nunca solo color |
-| Prioridad del estado visual | mantenimiento/baja > falla (estado `FALLA` **o** incidencia no resuelta) > ocupada > disponible | `estadoVisual()` | Con pruebas unitarias |
+| Estado visual (`EstadoVisual`, `src/lib/estado.ts`) | `disponible` (verde), `ocupada` (rojo), `falla` (ámbar), `mantenimiento` (gris claro, ⚙), `fuera_servicio` (gris oscuro con borde punteado, ✕; corresponde a `BAJA`; ACC-07) | Derivado | Siempre símbolo + texto, nunca solo color |
+| Prioridad del estado visual | fuera de servicio (`BAJA`) > mantenimiento > falla (estado `FALLA` **o** incidencia no resuelta) > ocupada > disponible | `estadoVisual()` | Con pruebas unitarias |
 | Componente | `OPERATIVO`, `DANADO`, `RETIRADO` | C1 | — |
 | Incidencia | `ABIERTA` → `EN_PROCESO` → `RESUELTA` (se puede pasar de `ABIERTA` a `RESUELTA` directamente) | C1 | Una incidencia no resuelta bloquea el uso |
 

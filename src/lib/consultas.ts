@@ -15,6 +15,7 @@ export type EstacionMapa = {
   estado: EstadoVisual;
   usoPropioId: string | null;
   ocupadaPor: string | null;
+  incidenciasAbiertas: number;
 };
 
 const ctx = (u: UsuarioActual) => ({ usuarioId: u.id });
@@ -55,6 +56,7 @@ export async function estacionesLaboratorio(u: UsuarioActual): Promise<EstacionM
         estado: estadoVisual(e.estado, Boolean(uso), e._count.incidencias),
         usoPropioId: uso && uso.usuarioId === u.id ? uso.id : null,
         ocupadaPor: uso ? (mapa.get(uso.usuarioId) ?? null) : null,
+        incidenciasAbiertas: e._count.incidencias,
       };
     });
   });
