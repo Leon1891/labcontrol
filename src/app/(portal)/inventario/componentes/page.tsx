@@ -7,6 +7,7 @@ import { TIPO_COMPONENTE } from "@/lib/estado";
 import { Encabezado, Insignia, Vacio } from "@/components/ui";
 import type { TipoComponente } from "@/generated/prisma/enums";
 import { FormularioComponente } from "./formulario";
+import { EditarComponente } from "./editar-componente";
 
 export const metadata: Metadata = { title: "Componentes" };
 
@@ -48,7 +49,14 @@ export default async function PaginaComponentes({ searchParams }: PageProps<"/in
         <div className="tarjeta overflow-hidden">
           <table className="w-full text-sm">
             <thead className="hidden bg-niebla/60 text-left text-xs text-tenue sm:table-header-group">
-              <tr><th className="px-4 py-2.5 font-medium">Tipo</th><th className="px-4 py-2.5 font-medium">Código patrimonial</th><th className="px-4 py-2.5 font-medium">Marca / modelo</th><th className="px-4 py-2.5 font-medium">Estación</th><th className="px-4 py-2.5 font-medium">Estado</th></tr>
+              <tr>
+              <th className="px-4 py-2.5 font-medium">Tipo</th>
+              <th className="px-4 py-2.5 font-medium">Código patrimonial</th>
+              <th className="px-4 py-2.5 font-medium">Marca / modelo</th>
+              <th className="px-4 py-2.5 font-medium">Estación</th>
+              <th className="px-4 py-2.5 font-medium">Estado</th>
+              {esAdmin && <th className="px-4 py-2.5 font-medium">Acciones</th>}
+                        </tr>
             </thead>
             <tbody className="divide-y divide-borde">
               {componentes.map((c) => (
@@ -60,6 +68,11 @@ export default async function PaginaComponentes({ searchParams }: PageProps<"/in
                     {c.asignaciones[0] ? <Link className="font-medium hover:underline" href={`/inventario/${c.asignaciones[0].estacion.codigo}`}>{c.asignaciones[0].estacion.codigo}</Link> : <span className="text-sutil">Sin asignar</span>}
                   </td>
                   <td className="text-xs text-tenue sm:px-4 sm:py-2.5">{ESTADO_COMP[c.estado]}</td>
+                  {esAdmin && (
+                    <td className="col-span-2 sm:px-4 sm:py-2.5">
+                      <EditarComponente componente={c} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

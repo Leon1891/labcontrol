@@ -149,6 +149,108 @@ export async function registrarComponente(_: EstadoFormulario, form: FormData): 
   return { ok: true, mensaje: "Componente registrado correctamente." };
 }
 
+
+const editarComponenteSchema = z.object({
+  id: z.string().uuid(),
+  tipo: z.enum([
+    "CPU",
+    "MONITOR",
+    "TECLADO",
+    "MOUSE",
+    "CABLE_ALIMENTACION",
+    "CABLE_ADICIONAL",
+    "ACCESORIO",
+    "OTRO",
+  ]),
+  codigoPatrimonial: codigoOpcional,
+  numeroSerie: opcional(120),
+  marca: opcional(80),
+  modelo: opcional(120),
+  descripcion: opcional(300),
+  estado: z.enum(["OPERATIVO", "DANADO", "RETIRADO"]),
+});
+
+export async function editarComponente(
+  _: EstadoFormulario,
+  form: FormData,
+): Promise<EstadoFormulario> {
+  const u = await exigirAdmin();
+  const valores = valoresDe(form);
+  const v = editarComponenteSchema.safeParse(Object.fromEntries(form));
+
+  if (!v.success) {
+    return {
+      error: "Revisa los campos marcados.",
+      errores: erroresDe(v.error),
+      valores,
+    };
+  }
+
+  const { id, tipo, ...datos } = v.data;
+
+  try {
+    await conContexto({ usuarioId: u.id }, async (tx) => {
+      const anterior = await tx.componente.findUniqueOrThrow({
+        where: { id },
+      });
+
+      const actualizado = await tx.componente.update({
+        where: { id },
+        data: {
+          ...datos,
+          tipo,
+        },
+      });
+
+      const cambios: Record<string, { antes: unknown; despues: unknown }> = {};
+
+      for (const campo of Object.keys(datos) as (keyof typeof datos)[]) {
+        if (
+          String(anterior[campo] ?? "") !==
+          String(actualizado[campo] ?? "")
+        ) {
+          cambios[campo] = {
+            antes: anterior[campo],
+            despues: actualizado[campo],
+          };
+        }
+      }
+
+      if (anterior.tipo !== actualizado.tipo) {
+        cambios.tipo = {
+          antes: anterior.tipo,
+          despues: actualizado.tipo,
+        };
+      }
+
+      if (Object.keys(cambios).length > 0) {
+        await auditar(tx, {
+          usuarioId: u.id,
+          accion: "COMPONENTE_EDITADO",
+          entidad: "componente",
+          entidadId: id,
+          detalles: JSON.parse(JSON.stringify(cambios)),
+        });
+      }
+    });
+  } catch (e) {
+    if (esErrorUnico(e)) {
+      return {
+        error: "El código patrimonial ya pertenece a otro componente.",
+        valores,
+      };
+    }
+
+    console.error("Error al editar componente:", e);
+    return {
+      error: "No se pudo actualizar el componente.",
+      valores,
+    };
+  }
+
+  revalidatePath("/inventario", "layout");
+  return { ok: true, mensaje: "Componente actualizado correctamente." };
+}
 const asignacionSchema = z.object({
   componenteId: z.string().uuid("Seleccione un componente"),
   estacionId: z.string().uuid("Seleccione una estación"),
