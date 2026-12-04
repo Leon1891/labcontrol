@@ -31,7 +31,7 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
   const cap: Captura | null = parsed?.success ? parsed.data : null;
   const activas = e.asignaciones.filter((a) => !a.retiradoEn);
   const opciones = esAdmin
-    ? (await listarComponentes(u)).filter((c) => c.asignaciones[0]?.estacion.codigo !== e.codigo).map((c) => ({
+    ? (await listarComponentes(u)).componentes.filter((c) => c.asignaciones[0]?.estacion.codigo !== e.codigo).map((c) => ({
         id: c.id,
         etiqueta: `${TIPO_COMPONENTE[c.tipo]} · ${c.codigoPatrimonial ?? "sin código"}${c.asignaciones[0] ? ` (en ${c.asignaciones[0].estacion.codigo})` : " (sin asignar)"}`,
       }))
