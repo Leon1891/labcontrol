@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { conContexto } from "../db";
 import { COOKIE_ACCESO, verificarToken } from "./jwt";
 import type { Rol } from "@/generated/prisma/enums";
+import { ipDesdeCabeceras } from "../ip";
+import { env } from "../env";
 
 export type UsuarioActual = {
   id: string;
@@ -85,7 +87,7 @@ export async function exigirUsuario(): Promise<UsuarioActual> {
   return u;
 }
 
+/** IP del cliente: solo se confía en las cabeceras detrás de Nginx (ACC-11, ver src/lib/ip.ts). */
 export async function ipCliente(): Promise<string> {
-  const h = await headers();
-  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim().slice(0, 64);
+  return ipDesdeCabeceras(await headers(), env().CONFIAR_PROXY === "true");
 }

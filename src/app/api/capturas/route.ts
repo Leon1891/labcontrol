@@ -3,6 +3,8 @@ import { conContexto } from "@/lib/db";
 import { capturaSchema, TAMANO_MAXIMO_CAPTURA } from "@/lib/hardware";
 import { guardarCaptura, hashToken } from "@/lib/capturas";
 import { permitirSolicitud } from "@/lib/limite";
+import { ipDesdeCabeceras } from "@/lib/ip";
+import { env } from "@/lib/env";
 
 /**
  * Recepción de capturas de hardware enviadas por scripts/capturar-hardware.ps1.
@@ -10,7 +12,7 @@ import { permitirSolicitud } from "@/lib/limite";
  * No usa cookies, por lo que no es susceptible a CSRF.
  */
 export async function POST(req: NextRequest) {
-  const ip = (req.headers.get("x-forwarded-for")?.split(",")[0] ?? "local").trim();
+    const ip = ipDesdeCabeceras(req.headers, env().CONFIAR_PROXY === "true");
   if (!permitirSolicitud(`captura:${ip}`, 20, 10 * 60 * 1000)) {
     return NextResponse.json({ error: "Demasiadas solicitudes. Intenta más tarde." }, { status: 429 });
   }

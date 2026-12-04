@@ -62,7 +62,7 @@ async function main() {
   registrar("Captura que excede 64 KB → 413", r.status === 413, `HTTP ${r.status}`);
 
   // 4. Rutas protegidas sin sesión
-  for (const ruta of ["/", "/inventario", "/laboratorio", "/administracion", "/inventario/EST-21"]) {
+    for (const ruta of ["/", "/inventario", "/laboratorio", "/administracion", "/inventario/EST-21", "/qr/pantalla", "/historial"]) {
     r = await fetch(`${BASE}${ruta}`, { redirect: "manual" });
     const destino = r.headers.get("location") ?? "";
     registrar(`Sin sesión, ${ruta} redirige a /acceso`, r.status >= 300 && r.status < 400 && destino.includes("/acceso"), `HTTP ${r.status} → ${destino}`);
@@ -77,6 +77,16 @@ async function main() {
   // 6. Cabeceras de seguridad
   r = await fetch(`${BASE}/acceso`);
   registrar("Cabeceras X-Frame-Options y nosniff presentes", r.headers.get("x-frame-options") === "DENY" && r.headers.get("x-content-type-options") === "nosniff");
+
+    const csp = r.headers.get("content-security-policy") ?? "";
+  registrar("Content-Security-Policy presente (ACC-11)", csp.includes("default-src 'self'") && csp.includes("frame-ancestors 'none'"), csp.slice(0, 80));
+
+  // ACC-03/ACC-04: /registro es pública, pero sin un QR vigente no inicia el flujo
+  for (const ruta of ["/registro", "/registro?q=falso", `/registro?q=${"A".repeat(32)}`]) {
+    r = await fetch(`${BASE}${ruta}`, { redirect: "manual" });
+    const html = r.status === 200 ? await r.text() : "";
+    registrar(`${ruta} sin QR vigente → pide escanear el QR`, r.status === 200 && html.includes("Escanea el código QR") && !html.includes("Enviar código"), `HTTP ${r.status}`);
+  }
 
   const fallidas = resultados.filter((x) => !x.ok).length;
   for (const x of resultados) console.log(`${x.ok ? "PASA " : "FALLA"} | ${x.prueba}${x.detalle ? ` (${x.detalle})` : ""}`);

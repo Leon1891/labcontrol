@@ -79,7 +79,13 @@ MAIL_PASSWORD=<contraseña smtp>
 MAIL_FROM="LabControl <no-responder@<dominio>>"
 APP_URL=https://<dominio-o-subdominio-institucional>
 NODE_ENV=production
-# Planificadas (ver docs/CONTRATOS.md §9): DOMINIOS_DOCENTES, DOMINIOS_ESTUDIANTES, QR_SECRETO, CONFIAR_PROXY=true, ...
+# Accesos y QR (ACC-02, ACC-03, ACC-04, ACC-11)
+DOMINIOS_DOCENTES=unah.edu.hn
+DOMINIOS_ESTUDIANTES=unah.hn
+QR_SECRETO=<openssl rand -base64 48>
+QR_VENTANA_SEGUNDOS=60
+LAB_REDES_PERMITIDAS=<red del laboratorio en CIDR, p. ej. 10.20.0.0/16, o vacío>
+CONFIAR_PROXY=true   # obligatorio detrás de Nginx: los límites por IP usan X-Forwarded-For
 ```
 
 ```bash
