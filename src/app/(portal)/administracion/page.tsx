@@ -12,8 +12,15 @@ import { FormularioAutorizar } from "./formulario";
 
 export const metadata: Metadata = { title: "Administración" };
 
-export default async function PaginaAdministracion() {
+const ERRORES: Record<string, string> = {
+  "rol-correo": "Solo una cuenta con correo docente puede ser administrador o ingeniero.",
+  rol: "No se pudo cambiar el rol. Inténtalo de nuevo.",
+};
+
+export default async function PaginaAdministracion({ searchParams }: PageProps<"/administracion">) {
   const u = await requerirAdmin();
+  const { error } = await searchParams;
+  const mensajeError = typeof error === "string" ? ERRORES[error] : undefined;
   const { usuarios, auditoria } = await conContexto({ usuarioId: u.id }, async (tx) => ({
     usuarios: await tx.usuario.findMany({ orderBy: [{ activo: "desc" }, { nombre: "asc" }] }),
     auditoria: await tx.auditoria.findMany({ orderBy: { creadoEn: "desc" }, take: 25 }),
@@ -26,6 +33,9 @@ export default async function PaginaAdministracion() {
   return (
     <div className="aparecer">
       <Encabezado titulo="Administración" descripcion="Usuarios autorizados, roles, auditoría y código QR de acceso." />
+            {mensajeError && (
+        <p role="alert" className="mb-5 rounded-lg bg-ocupada-fondo px-3 py-2 text-sm text-ocupada-tinta">{mensajeError}</p>
+      )}
 
       <section className="tarjeta mb-5 p-5">
         <h2 className="mb-1 text-[15px] font-semibold">Autorizar acceso</h2>

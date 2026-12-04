@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { exigirAdmin } from "@/lib/auth/sesion";
 import { auditar } from "@/lib/auditoria";
-import { correoInstitucionalSchema, mensajeDominioDocente } from "@/lib/correo";
+import { correoInstitucionalSchema, esCorreoDocente, mensajeDominioDocente } from "@/lib/correo";
 import { env } from "@/lib/env";
 import { conContexto, esErrorUnico } from "@/lib/db";
 
@@ -57,9 +58,21 @@ export async function cambiarRol(form: FormData) {
   const id = z.string().uuid().parse(form.get("usuarioId"));
   const rol = z.enum(["ADMINISTRADOR", "INGENIERO"]).parse(form.get("rol"));
   if (id === u.id) throw new Error("No puede cambiar su propio rol.");
-  await conContexto({ usuarioId: u.id }, async (tx) => {
-    await tx.usuario.update({ where: { id }, data: { rol } });
-    await auditar(tx, { usuarioId: u.id, accion: "ROL_CAMBIADO", entidad: "usuario", entidadId: id, detalles: { rol } });
-  });
+  let resultado: "ok" | "correo" | "error" = "ok";
+  try {
+    resultado = await conContexto({ usuarioId: u.id }, async (tx) => {
+      const objetivo = await tx.usuario.findUnique({ where: { id }, select: { correo: true } });
+      // Solo el personal con correo docente puede ser ADMINISTRADOR o INGENIERO
+      // (la base de datos lo exige además con el CHECK usuarios_correo_segun_rol).
+      if (!objetivo || !esCorreoDocente(objetivo.correo, env().DOMINIOS_DOCENTES)) return "correo";
+      await tx.usuario.update({ where: { id }, data: { rol } });
+      await auditar(tx, { usuarioId: u.id, accion: "ROL_CAMBIADO", entidad: "usuario", entidadId: id, detalles: { rol } });
+      return "ok";
+    });
+  } catch (e) {
+    console.error("[administracion] error al cambiar el rol", e);
+    resultado = "error";
+  }
   revalidatePath("/administracion");
+  if (resultado !== "ok") redirect(`/administracion?error=${resultado === "correo" ? "rol-correo" : "rol"}`);
 }

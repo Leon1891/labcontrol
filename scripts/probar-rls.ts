@@ -132,7 +132,7 @@ async function main() {
   cod = await intentar(app, () =>
     app.query("INSERT INTO usuarios (id, correo, nombre) VALUES (gen_random_uuid(), 'Docente@UNAH.edu.hn', 'Sin normalizar')"));
   registrar("Se rechaza un correo sin normalizar (CHECK)", cod === "23514", `código=${cod}`);
-    // ACC-01: el dominio del correo depende del rol
+  // ACC-01: el dominio del correo depende del rol
   cod = await intentar(app, () =>
     app.query("INSERT INTO usuarios (id, correo, nombre, rol) VALUES (gen_random_uuid(), 'demo.estudiante@unah.hn', 'Estudiante', 'ESTUDIANTE')"));
   registrar("Se acepta un ESTUDIANTE con correo estudiantil @unah.hn (CHECK)", cod === null, `código=${cod}`);
