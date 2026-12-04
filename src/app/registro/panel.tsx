@@ -11,7 +11,8 @@ type Props = {
   entradaAbierta: string | null;
   disponibles: { id: string; numero: string }[];
   enUso: { usoId: string; nombre: string }[];
-  actualizado: string;
+    actualizado: string;
+  historial: { id: string; texto: string; duracion: string }[];
 };
 
 const ACTUALIZAR_CADA_MS = 20_000;
@@ -21,7 +22,7 @@ const ACTUALIZAR_CADA_MS = 20_000;
  * 1) Registrar entrada · 2) Elegir UNA estación libre · 3) Liberarla · 4) Registrar salida.
  * Las reglas se validan en el servidor (Server Actions) y en la base de datos (RLS e índices).
  */
-export function PanelEstudiante({ nombre, entradaAbierta, disponibles, enUso, actualizado }: Props) {
+export function PanelEstudiante({ nombre, entradaAbierta, disponibles, enUso, actualizado, historial }: Props) {
   const router = useRouter();
   const [elegida, setElegida] = useState<string | null>(null);
   const [resultado, setResultado] = useState<EstadoAccion | null>(null);
@@ -110,6 +111,20 @@ export function PanelEstudiante({ nombre, entradaAbierta, disponibles, enUso, ac
         </p>
       )}
 
+            {historial.length > 0 && (
+        <section className="tarjeta p-5" aria-label="Tus últimos usos">
+          <h2 className="text-[15px] font-semibold">Tus últimos usos</h2>
+          <ul className="mt-2 divide-y divide-borde text-sm">
+            {historial.map((h) => (
+              <li key={h.id} className="flex justify-between gap-3 py-2">
+                <span>{h.texto}</span>
+                <span className="shrink-0 text-tenue tabular-nums">{h.duracion}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      
       <div className="grid gap-2">
         {entradaAbierta && (
           <button className="boton-secundario w-full" disabled={pendiente} onClick={() => ejecutar(registrarSalida)}>

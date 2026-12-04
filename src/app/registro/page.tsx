@@ -6,7 +6,8 @@ import { LogoUnah, Monograma } from "@/components/marca";
 import { obtenerUsuario } from "@/lib/auth/sesion";
 import { estacionesLaboratorio, sesionLaboratorioAbierta } from "@/lib/consultas";
 import { env, secretoQr } from "@/lib/env";
-import { hora } from "@/lib/formato";
+import { duracionEntre, fecha, hora } from "@/lib/formato";
+import { misUsos } from "@/lib/uso";
 import { esTokenRegistroVigente } from "@/lib/qr";
 import { FormularioRegistro } from "./formulario";
 import { PanelEstudiante } from "./panel";
@@ -26,7 +27,7 @@ export default async function PaginaRegistro({ searchParams }: PageProps<"/regis
 
   let contenido: ReactNode;
   if (u) {
-    const [estaciones, sesion] = await Promise.all([estacionesLaboratorio(u), sesionLaboratorioAbierta(u)]);
+        const [estaciones, sesion, propios] = await Promise.all([estacionesLaboratorio(u), sesionLaboratorioAbierta(u), misUsos(u)]);
     contenido = (
       <PanelEstudiante
         nombre={u.nombre}
@@ -34,6 +35,11 @@ export default async function PaginaRegistro({ searchParams }: PageProps<"/regis
         disponibles={estaciones.filter((e) => e.estado === "disponible").map((e) => ({ id: e.id, numero: e.numero }))}
         enUso={estaciones.filter((e) => e.usoPropioId).map((e) => ({ usoId: e.usoPropioId!, nombre: e.nombre }))}
         actualizado={hora(new Date())}
+        historial={propios.map((x) => ({
+          id: x.id,
+          texto: `${x.estacion.codigo} · ${fecha(x.inicioEn)} ${hora(x.inicioEn)}`,
+          duracion: x.finEn ? duracionEntre(x.inicioEn, x.finEn) : "En uso",
+        }))}
       />
     );
   } else {

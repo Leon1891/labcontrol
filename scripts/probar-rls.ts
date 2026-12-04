@@ -103,8 +103,10 @@ async function main() {
   await app.query("UPDATE sesiones_laboratorio SET salida_en = now() WHERE salida_en IS NULL");
   await app.query("INSERT INTO sesiones_laboratorio (id, usuario_id) VALUES ('00000000-0000-4000-8000-000000000001', $1)", [admin]);
   await ctx(app, ing);
-  r = await app.query("SELECT count(*)::int n FROM sesiones_laboratorio WHERE usuario_id = $1", [admin]);
-  registrar("Ingeniero no ve el historial de entradas de otros usuarios", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+    // Se cuenta solo la entrada creada por la prueba: el administrador puede tener entradas reales anteriores.
+  r = await app.query("SELECT count(*)::int n FROM sesiones_laboratorio WHERE id = '00000000-0000-4000-8000-000000000001'");
+    // ACC-08: matriz §4, "Historial completo y reportes: INGENIERO (lectura)".
+  registrar("Ingeniero (personal) consulta el historial de entradas de otros usuarios", r.rows[0].n === 1, `filas=${r.rows[0].n}`);
 
   // 6. Ocupación simultánea
   const est = (await app.query("SELECT id FROM estaciones WHERE codigo = 'EST-21'")).rows[0].id as string;
@@ -288,6 +290,19 @@ async function main() {
   } finally {
     await limpiarAbandono();
   }
+
+    // 16. ACC-08: el estudiante solo ve su propio historial
+  await app.query("BEGIN");
+  await ctx(app, admin);
+  const alumnoHist = (await app.query(
+    "INSERT INTO usuarios (id, correo, nombre, rol) VALUES (gen_random_uuid(), 'alumno.historial@unah.hn', 'Alumno Historial', 'ESTUDIANTE') RETURNING id",
+  )).rows[0].id as string;
+  await ctx(app, alumnoHist);
+  r = await app.query("SELECT count(*)::int n FROM sesiones_laboratorio WHERE usuario_id <> $1", [alumnoHist]);
+  registrar("Estudiante no ve entradas de otras personas", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  r = await app.query("SELECT count(*)::int n FROM sesiones_uso WHERE usuario_id <> $1 AND fin_en IS NOT NULL", [alumnoHist]);
+  registrar("Estudiante no ve usos terminados de otras personas", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  await app.query("ROLLBACK");
 
   await app.end();
   await mig.end();
