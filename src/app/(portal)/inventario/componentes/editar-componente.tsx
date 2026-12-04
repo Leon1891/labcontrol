@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useActionState } from "react";
@@ -40,7 +39,14 @@ export function EditarComponente({ componente }: Props) {
         Editar componente
       </summary>
 
+      {/*
+        El key vuelve a crear el formulario cuando cambian los datos del
+        componente (por ejemplo, después de guardar y refrescar). Sin esto,
+        React 19 resetea el form al terminar la acción y el <select> vuelve
+        a mostrar el tipo anterior, porque no actualiza su defaultValue.
+      */}
       <form
+        key={JSON.stringify(componente)}
         action={accion}
         className="mt-4 grid gap-3 sm:grid-cols-2"
       >
@@ -63,9 +69,7 @@ export function EditarComponente({ componente }: Props) {
             ))}
           </select>
           {errores.tipo && (
-            <p className="mt-1 text-xs text-ocupada-tinta">
-              {errores.tipo}
-            </p>
+            <p className="mt-1 text-xs text-ocupada-tinta">{errores.tipo}</p>
           )}
         </div>
 
@@ -99,9 +103,7 @@ export function EditarComponente({ componente }: Props) {
             defaultValue={valores.marca ?? componente.marca ?? ""}
           />
           {errores.marca && (
-            <p className="mt-1 text-xs text-ocupada-tinta">
-              {errores.marca}
-            </p>
+            <p className="mt-1 text-xs text-ocupada-tinta">{errores.marca}</p>
           )}
         </div>
 
@@ -116,9 +118,7 @@ export function EditarComponente({ componente }: Props) {
             defaultValue={valores.modelo ?? componente.modelo ?? ""}
           />
           {errores.modelo && (
-            <p className="mt-1 text-xs text-ocupada-tinta">
-              {errores.modelo}
-            </p>
+            <p className="mt-1 text-xs text-ocupada-tinta">{errores.modelo}</p>
           )}
         </div>
 
@@ -154,9 +154,7 @@ export function EditarComponente({ componente }: Props) {
             <option value="RETIRADO">Retirado</option>
           </select>
           {errores.estado && (
-            <p className="mt-1 text-xs text-ocupada-tinta">
-              {errores.estado}
-            </p>
+            <p className="mt-1 text-xs text-ocupada-tinta">{errores.estado}</p>
           )}
         </div>
 

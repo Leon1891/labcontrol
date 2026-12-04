@@ -7,7 +7,11 @@ import { exigirAdmin } from "@/lib/auth/sesion";
 import { auditar } from "@/lib/auditoria";
 import { camposErrorUnico, conContexto, esErrorUnico } from "@/lib/db";
 import { capturaSchema, TAMANO_MAXIMO_CAPTURA } from "@/lib/hardware";
-import { guardarCaptura, nuevoTokenCaptura, VIGENCIA_TOKEN_CAPTURA_MS } from "@/lib/capturas";
+import {
+  guardarCaptura,
+  nuevoTokenCaptura,
+  VIGENCIA_TOKEN_CAPTURA_MS,
+} from "@/lib/capturas";
 
 export type EstadoFormulario = {
   ok?: boolean;
@@ -22,25 +26,35 @@ export type EstadoFormulario = {
 
 function valoresDe(form: FormData): Record<string, string> {
   const r: Record<string, string> = {};
-  for (const [k, v] of form) if (typeof v === "string" && !k.startsWith("$")) r[k] = v;
+  for (const [k, v] of form) {
+    if (typeof v === "string" && !k.startsWith("$")) r[k] = v;
+  }
   return r;
 }
 
 const opcional = (max: number) =>
   z.string().trim().max(max).optional().transform((v) => (v ? v : null));
+
 const codigoOpcional = z
   .string()
   .trim()
   .max(60)
   .optional()
   .transform((v) => (v ? v.toUpperCase() : null))
-  .refine((v) => v === null || /^[A-Z0-9][A-Z0-9._/-]*$/.test(v), "Solo letras, números y . _ / -");
+  .refine(
+    (v) => v === null || /^[A-Z0-9][A-Z0-9._/-]*$/.test(v),
+    "Solo letras, números y . _ / -",
+  );
+
 const numeroOpcional = z
   .string()
   .trim()
   .optional()
   .transform((v) => (v ? Number(v) : null))
-  .refine((v) => v === null || (Number.isFinite(v) && v >= 0 && v <= 10000), "Valor numérico inválido");
+  .refine(
+    (v) => v === null || (Number.isFinite(v) && v >= 0 && v <= 10000),
+    "Valor numérico inválido",
+  );
 
 const estacionSchema = z.object({
   id: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
@@ -50,11 +64,17 @@ const estacionSchema = z.object({
     .min(1, "El identificador es obligatorio")
     .max(30)
     .transform((v) => v.toUpperCase())
-    .refine((v) => /^[A-Z0-9][A-Z0-9-]*$/.test(v), "Use letras, números y guiones (ej. EST-40)"),
+    .refine(
+      (v) => /^[A-Z0-9][A-Z0-9-]*$/.test(v),
+      "Use letras, números y guiones (ej. EST-40)",
+    ),
   nombre: z.string().trim().min(1, "El nombre es obligatorio").max(120),
   codigoPatrimonial: codigoOpcional,
   numeroSerie: opcional(120),
-  numeroCaja: numeroOpcional.refine((v) => v === null || (Number.isInteger(v) && v > 0), "Número de caja inválido"),
+  numeroCaja: numeroOpcional.refine(
+    (v) => v === null || (Number.isInteger(v) && v > 0),
+    "Número de caja inválido",
+  ),
   fabricante: opcional(120),
   modelo: opcional(120),
   estado: z.enum(["OPERATIVA", "FALLA", "MANTENIMIENTO", "BAJA"]),
@@ -67,88 +87,240 @@ const estacionSchema = z.object({
 
 function erroresDe(e: z.ZodError) {
   const r: Record<string, string> = {};
-  for (const i of e.issues) r[String(i.path[0] ?? "general")] ??= i.message;
+  for (const i of e.issues) {
+    r[String(i.path[0] ?? "general")] ??= i.message;
+  }
   return r;
 }
 
-function mensajeDuplicado(e: unknown, entidad: "estación" | "componente"): Record<string, string> {
+function mensajeDuplicado(
+  e: unknown,
+  entidad: "estación" | "componente",
+): Record<string, string> {
   const campos = camposErrorUnico(e);
-  if (campos.includes("codigo_patrimonial") || campos.includes("codigoPatrimonial"))
-    return { codigoPatrimonial: `Ya existe un ${entidad === "estación" ? "equipo" : "componente"} con ese código patrimonial.` };
+
+  if (
+    campos.includes("codigo_patrimonial") ||
+    campos.includes("codigoPatrimonial")
+  ) {
+    return {
+      codigoPatrimonial: `Ya existe un ${
+        entidad === "estación" ? "equipo" : "componente"
+      } con ese código patrimonial.`,
+    };
+  }
+
   return { codigo: "Ya existe una estación con ese identificador." };
 }
 
-export async function guardarEstacion(_: EstadoFormulario, form: FormData): Promise<EstadoFormulario> {
+export async function guardarEstacion(
+  _: EstadoFormulario,
+  form: FormData,
+): Promise<EstadoFormulario> {
   const u = await exigirAdmin();
+
+  // Se conserva la validación y el procesamiento del formulario.
   const valores = valoresDe(form);
   const v = estacionSchema.safeParse(Object.fromEntries(form));
-  if (!v.success) return { error: "Revisa los campos marcados.", errores: erroresDe(v.error), valores };
+
+  if (!v.success) {
+    return {
+      error: "Revisa los campos marcados.",
+      errores: erroresDe(v.error),
+      valores,
+    };
+  }
+
   const { id, esExterna, ...datos } = v.data;
 
   let codigo: string;
+
   try {
     codigo = await conContexto({ usuarioId: u.id }, async (tx) => {
       if (id) {
-        const antes = await tx.estacion.findUniqueOrThrow({ where: { id } });
-        const despues = await tx.estacion.update({ where: { id }, data: { ...datos, esExterna } });
-        const cambios: Record<string, { antes: unknown; despues: unknown }> = {};
+        const antes = await tx.estacion.findUniqueOrThrow({
+          where: { id },
+        });
+
+        const despues = await tx.estacion.update({
+          where: { id },
+          data: { ...datos, esExterna },
+        });
+
+        const cambios: Record<
+          string,
+          { antes: unknown; despues: unknown }
+        > = {};
+
         for (const k of Object.keys(datos) as (keyof typeof datos)[]) {
-          if (String(antes[k] ?? "") !== String(despues[k] ?? "")) cambios[k] = { antes: antes[k], despues: despues[k] };
+          if (String(antes[k] ?? "") !== String(despues[k] ?? "")) {
+            cambios[k] = {
+              antes: antes[k],
+              despues: despues[k],
+            };
+          }
         }
+
         if (Object.keys(cambios).length > 0) {
-          await auditar(tx, { usuarioId: u.id, accion: "ESTACION_EDITADA", entidad: "estacion", entidadId: id, detalles: JSON.parse(JSON.stringify(cambios)) });
+          await auditar(tx, {
+            usuarioId: u.id,
+            accion: "ESTACION_EDITADA",
+            entidad: "estacion",
+            entidadId: id,
+            detalles: JSON.parse(JSON.stringify(cambios)),
+          });
         }
+
         return despues.codigo;
       }
-      const lab = esExterna ? null : await tx.laboratorio.findFirst({ orderBy: { creadoEn: "asc" } });
-      const creada = await tx.estacion.create({ data: { ...datos, esExterna, laboratorioId: lab?.id ?? null } });
-      await auditar(tx, { usuarioId: u.id, accion: "ESTACION_REGISTRADA", entidad: "estacion", entidadId: creada.id, detalles: { codigo: creada.codigo } });
+
+      const lab = esExterna
+        ? null
+        : await tx.laboratorio.findFirst({
+            orderBy: { creadoEn: "asc" },
+          });
+
+      const creada = await tx.estacion.create({
+        data: {
+          ...datos,
+          esExterna,
+          laboratorioId: lab?.id ?? null,
+        },
+      });
+
+      await auditar(tx, {
+        usuarioId: u.id,
+        accion: "ESTACION_REGISTRADA",
+        entidad: "estacion",
+        entidadId: creada.id,
+        detalles: { codigo: creada.codigo },
+      });
+
       return creada.codigo;
     });
   } catch (e) {
-    if (esErrorUnico(e)) return { error: "Código duplicado.", errores: mensajeDuplicado(e, "estación"), valores };
+    if (esErrorUnico(e)) {
+      return {
+        error: "Código duplicado.",
+        errores: mensajeDuplicado(e, "estación"),
+        valores,
+      };
+    }
+
     console.error(e);
-    return { error: "No se pudo guardar la estación.", valores };
+
+    return {
+      error: "No se pudo guardar la estación.",
+      valores,
+    };
   }
+
   revalidatePath("/inventario");
   revalidatePath("/laboratorio");
+
   redirect(`/inventario/${encodeURIComponent(codigo)}?guardado=1`);
 }
 
 const componenteSchema = z.object({
-  tipo: z.enum(["CPU", "MONITOR", "TECLADO", "MOUSE", "CABLE_ALIMENTACION", "CABLE_ADICIONAL", "ACCESORIO", "OTRO"]),
+  tipo: z.enum([
+    "CPU",
+    "MONITOR",
+    "TECLADO",
+    "MOUSE",
+    "CABLE_ALIMENTACION",
+    "CABLE_ADICIONAL",
+    "ACCESORIO",
+    "OTRO",
+  ]),
   codigoPatrimonial: codigoOpcional,
   numeroSerie: opcional(120),
   marca: opcional(80),
   modelo: opcional(120),
   descripcion: opcional(300),
-  estacionId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+  estacionId: z
+    .string()
+    .uuid()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
 });
 
-export async function registrarComponente(_: EstadoFormulario, form: FormData): Promise<EstadoFormulario> {
+export async function registrarComponente(
+  _: EstadoFormulario,
+  form: FormData,
+): Promise<EstadoFormulario> {
   const u = await exigirAdmin();
   const valores = valoresDe(form);
   const v = componenteSchema.safeParse(Object.fromEntries(form));
-  if (!v.success) return { error: "Revisa los campos marcados.", errores: erroresDe(v.error), valores };
+
+  if (!v.success) {
+    return {
+      error: "Revisa los campos marcados.",
+      errores: erroresDe(v.error),
+      valores,
+    };
+  }
+
   const { estacionId, ...datos } = v.data;
+
   try {
     await conContexto({ usuarioId: u.id }, async (tx) => {
       const c = await tx.componente.create({ data: datos });
-      await auditar(tx, { usuarioId: u.id, accion: "COMPONENTE_REGISTRADO", entidad: "componente", entidadId: c.id, detalles: { tipo: c.tipo, codigo: c.codigoPatrimonial } });
+
+      await auditar(tx, {
+        usuarioId: u.id,
+        accion: "COMPONENTE_REGISTRADO",
+        entidad: "componente",
+        entidadId: c.id,
+        detalles: { tipo: c.tipo, codigo: c.codigoPatrimonial },
+      });
+
       if (estacionId) {
-        await tx.asignacionComponente.create({ data: { componenteId: c.id, estacionId, usuarioId: u.id, motivo: "Registro inicial" } });
-        await auditar(tx, { usuarioId: u.id, accion: "COMPONENTE_ASIGNADO", entidad: "estacion", entidadId: estacionId, detalles: { componenteId: c.id, tipo: c.tipo, codigo: c.codigoPatrimonial } });
+        await tx.asignacionComponente.create({
+          data: {
+            componenteId: c.id,
+            estacionId,
+            usuarioId: u.id,
+            motivo: "Registro inicial",
+          },
+        });
+
+        await auditar(tx, {
+          usuarioId: u.id,
+          accion: "COMPONENTE_ASIGNADO",
+          entidad: "estacion",
+          entidadId: estacionId,
+          detalles: {
+            componenteId: c.id,
+            tipo: c.tipo,
+            codigo: c.codigoPatrimonial,
+          },
+        });
       }
     });
   } catch (e) {
-    if (esErrorUnico(e)) return { error: "Código duplicado.", errores: mensajeDuplicado(e, "componente"), valores };
-    console.error(e);
-    return { error: "No se pudo registrar el componente.", valores };
-  }
-  revalidatePath("/inventario", "layout");
-  return { ok: true, mensaje: "Componente registrado correctamente." };
-}
+    if (esErrorUnico(e)) {
+      return {
+        error: "Código duplicado.",
+        errores: mensajeDuplicado(e, "componente"),
+        valores,
+      };
+    }
 
+    console.error(e);
+
+    return {
+      error: "No se pudo registrar el componente.",
+      valores,
+    };
+  }
+
+  revalidatePath("/inventario", "layout");
+
+  return {
+    ok: true,
+    mensaje: "Componente registrado correctamente.",
+  };
+}
 
 const editarComponenteSchema = z.object({
   id: z.string().uuid(),
@@ -202,7 +374,10 @@ export async function editarComponente(
         },
       });
 
-      const cambios: Record<string, { antes: unknown; despues: unknown }> = {};
+      const cambios: Record<
+        string,
+        { antes: unknown; despues: unknown }
+      > = {};
 
       for (const campo of Object.keys(datos) as (keyof typeof datos)[]) {
         if (
@@ -242,15 +417,25 @@ export async function editarComponente(
     }
 
     console.error("Error al editar componente:", e);
+
     return {
       error: "No se pudo actualizar el componente.",
       valores,
     };
   }
 
+  // CAMBIO: actualiza la lista específica de componentes.
+  revalidatePath("/inventario/componentes");
+
+  // Conserva la actualización de las demás páginas del inventario.
   revalidatePath("/inventario", "layout");
-  return { ok: true, mensaje: "Componente actualizado correctamente." };
+
+  return {
+    ok: true,
+    mensaje: "Componente actualizado correctamente.",
+  };
 }
+
 const asignacionSchema = z.object({
   componenteId: z.string().uuid("Seleccione un componente"),
   estacionId: z.string().uuid("Seleccione una estación"),
@@ -258,70 +443,197 @@ const asignacionSchema = z.object({
 });
 
 /** Asocia o sustituye un componente: cierra la asignación anterior y conserva el historial. */
-export async function asignarComponente(_: EstadoFormulario, form: FormData): Promise<EstadoFormulario> {
+export async function asignarComponente(
+  _: EstadoFormulario,
+  form: FormData,
+): Promise<EstadoFormulario> {
   const u = await exigirAdmin();
   const v = asignacionSchema.safeParse(Object.fromEntries(form));
-  if (!v.success) return { error: "Revisa los campos.", errores: erroresDe(v.error) };
+
+  if (!v.success) {
+    return {
+      error: "Revisa los campos.",
+      errores: erroresDe(v.error),
+    };
+  }
+
   const { componenteId, estacionId, motivo } = v.data;
+
   try {
     await conContexto({ usuarioId: u.id }, async (tx) => {
-      const previa = await tx.asignacionComponente.findFirst({ where: { componenteId, retiradoEn: null } });
-      if (previa?.estacionId === estacionId) throw new Error("MISMA_ESTACION");
-      if (previa) {
-        await tx.asignacionComponente.update({ where: { id: previa.id }, data: { retiradoEn: new Date() } });
-        await auditar(tx, { usuarioId: u.id, accion: "COMPONENTE_RETIRADO", entidad: "estacion", entidadId: previa.estacionId, detalles: { componenteId, motivo } });
+      const previa = await tx.asignacionComponente.findFirst({
+        where: { componenteId, retiradoEn: null },
+      });
+
+      if (previa?.estacionId === estacionId) {
+        throw new Error("MISMA_ESTACION");
       }
-      await tx.asignacionComponente.create({ data: { componenteId, estacionId, usuarioId: u.id, motivo } });
-      await auditar(tx, { usuarioId: u.id, accion: "COMPONENTE_ASIGNADO", entidad: "estacion", entidadId: estacionId, detalles: { componenteId, motivo, desde: previa?.estacionId ?? null } });
+
+      if (previa) {
+        await tx.asignacionComponente.update({
+          where: { id: previa.id },
+          data: { retiradoEn: new Date() },
+        });
+
+        await auditar(tx, {
+          usuarioId: u.id,
+          accion: "COMPONENTE_RETIRADO",
+          entidad: "estacion",
+          entidadId: previa.estacionId,
+          detalles: { componenteId, motivo },
+        });
+      }
+
+      await tx.asignacionComponente.create({
+        data: { componenteId, estacionId, usuarioId: u.id, motivo },
+      });
+
+      await auditar(tx, {
+        usuarioId: u.id,
+        accion: "COMPONENTE_ASIGNADO",
+        entidad: "estacion",
+        entidadId: estacionId,
+        detalles: {
+          componenteId,
+          motivo,
+          desde: previa?.estacionId ?? null,
+        },
+      });
     });
   } catch (e) {
-    if (e instanceof Error && e.message === "MISMA_ESTACION") return { error: "El componente ya está asignado a esa estación." };
-    if (esErrorUnico(e)) return { error: "El componente ya tiene una asignación activa." };
+    if (e instanceof Error && e.message === "MISMA_ESTACION") {
+      return {
+        error: "El componente ya está asignado a esa estación.",
+      };
+    }
+
+    if (esErrorUnico(e)) {
+      return {
+        error: "El componente ya tiene una asignación activa.",
+      };
+    }
+
     console.error(e);
-    return { error: "No se pudo asignar el componente." };
+
+    return {
+      error: "No se pudo asignar el componente.",
+    };
   }
+
   revalidatePath("/inventario", "layout");
-  return { ok: true, mensaje: "Asignación registrada." };
+
+  return {
+    ok: true,
+    mensaje: "Asignación registrada.",
+  };
 }
 
 export async function retirarComponente(form: FormData) {
   const u = await exigirAdmin();
   const asignacionId = z.string().uuid().parse(form.get("asignacionId"));
+
   await conContexto({ usuarioId: u.id }, async (tx) => {
-    const a = await tx.asignacionComponente.update({ where: { id: asignacionId, retiradoEn: null }, data: { retiradoEn: new Date() } });
-    await auditar(tx, { usuarioId: u.id, accion: "COMPONENTE_RETIRADO", entidad: "estacion", entidadId: a.estacionId, detalles: { componenteId: a.componenteId } });
+    const a = await tx.asignacionComponente.update({
+      where: { id: asignacionId, retiradoEn: null },
+      data: { retiradoEn: new Date() },
+    });
+
+    await auditar(tx, {
+      usuarioId: u.id,
+      accion: "COMPONENTE_RETIRADO",
+      entidad: "estacion",
+      entidadId: a.estacionId,
+      detalles: { componenteId: a.componenteId },
+    });
   });
+
   revalidatePath("/inventario", "layout");
 }
 
 /** Autorización temporal (30 min, un solo uso) para enviar una captura desde la estación. */
-export async function generarTokenCaptura(_: EstadoFormulario, form: FormData): Promise<EstadoFormulario> {
+export async function generarTokenCaptura(
+  _: EstadoFormulario,
+  form: FormData,
+): Promise<EstadoFormulario> {
   const u = await exigirAdmin();
   const estacionId = z.string().uuid().parse(form.get("estacionId"));
   const { token, hash } = nuevoTokenCaptura();
   const expiraEn = new Date(Date.now() + VIGENCIA_TOKEN_CAPTURA_MS);
+
   await conContexto({ usuarioId: u.id }, async (tx) => {
-    await tx.tokenCaptura.create({ data: { estacionId, tokenHash: hash, creadoPorId: u.id, expiraEn } });
-    await auditar(tx, { usuarioId: u.id, accion: "TOKEN_CAPTURA_GENERADO", entidad: "estacion", entidadId: estacionId, detalles: { expiraEn: expiraEn.toISOString() } });
+    await tx.tokenCaptura.create({
+      data: {
+        estacionId,
+        tokenHash: hash,
+        creadoPorId: u.id,
+        expiraEn,
+      },
+    });
+
+    await auditar(tx, {
+      usuarioId: u.id,
+      accion: "TOKEN_CAPTURA_GENERADO",
+      entidad: "estacion",
+      entidadId: estacionId,
+      detalles: { expiraEn: expiraEn.toISOString() },
+    });
   });
-  return { ok: true, token, expira: expiraEn.toISOString() };
+
+  return {
+    ok: true,
+    token,
+    expira: expiraEn.toISOString(),
+  };
 }
 
-export async function importarCaptura(_: EstadoFormulario, form: FormData): Promise<EstadoFormulario> {
+export async function importarCaptura(
+  _: EstadoFormulario,
+  form: FormData,
+): Promise<EstadoFormulario> {
   const u = await exigirAdmin();
   const estacionId = z.string().uuid().parse(form.get("estacionId"));
   const archivo = form.get("archivo");
-  if (!(archivo instanceof File) || archivo.size === 0) return { error: "Seleccione el archivo JSON generado por el script." };
-  if (archivo.size > TAMANO_MAXIMO_CAPTURA) return { error: "El archivo excede el tamaño permitido (64 KB)." };
-  let json: unknown;
-  try {
-    json = JSON.parse((await archivo.text()).replace(/^﻿/, ""));
-  } catch {
-    return { error: "El archivo no contiene JSON válido." };
+
+  if (!(archivo instanceof File) || archivo.size === 0) {
+    return {
+      error: "Seleccione el archivo JSON generado por el script.",
+    };
   }
+
+  if (archivo.size > TAMANO_MAXIMO_CAPTURA) {
+    return {
+      error: "El archivo excede el tamaño permitido (64 KB).",
+    };
+  }
+
+  let json: unknown;
+
+  try {
+    json = JSON.parse((await archivo.text()).replace(/^\uFEFF/, ""));
+  } catch {
+    return {
+      error: "El archivo no contiene JSON válido.",
+    };
+  }
+
   const v = capturaSchema.safeParse(json);
-  if (!v.success) return { error: "El archivo no corresponde al formato de captura de LabControl." };
-  const r = await conContexto({ usuarioId: u.id }, (tx) => guardarCaptura(tx, estacionId, v.data, "IMPORTACION", u.id));
+
+  if (!v.success) {
+    return {
+      error: "El archivo no corresponde al formato de captura de LabControl.",
+    };
+  }
+
+  const r = await conContexto({ usuarioId: u.id }, (tx) =>
+    guardarCaptura(tx, estacionId, v.data, "IMPORTACION", u.id),
+  );
+
   revalidatePath("/inventario", "layout");
-  return { ok: true, mensaje: r.cambioDetectado ? "Captura importada. Se detectaron cambios de hardware." : "Captura importada correctamente." };
+
+  return {
+    ok: true,
+    mensaje: r.cambioDetectado
+      ? "Captura importada. Se detectaron cambios de hardware."
+      : "Captura importada correctamente.",
+  };
 }
