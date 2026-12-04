@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { DOMINIOS_DOCENTES_PREDETERMINADOS, DOMINIOS_ESTUDIANTES_PREDETERMINADOS, parsearDominios, PATRON_DOMINIO } from "@/lib/correo";
 
@@ -14,6 +15,12 @@ const esquema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, "JWT_SECRET debe tener al menos 32 caracteres"),
   OTP_HMAC_SECRET: z.string().min(32, "OTP_HMAC_SECRET debe tener al menos 32 caracteres"),
+    // ACC-03: firma del QR del laboratorio. Opcional: si falta, se deriva de OTP_HMAC_SECRET.
+  QR_SECRETO: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.trim() !== "" ? v.trim() : undefined))
+    .pipe(z.string().min(32, "QR_SECRETO debe tener al menos 32 caracteres").optional()),
   MAIL_HOST: z.string().default("127.0.0.1"),
   MAIL_PORT: z.coerce.number().int().positive().default(1025),
   MAIL_SECURE: z.enum(["true", "false"]).default("false"),
@@ -39,3 +46,8 @@ export function env() {
 }
 
 export const esProduccion = () => env().NODE_ENV === "production";
+
+/** Secreto del QR: QR_SECRETO o, si no está configurado, uno derivado de OTP_HMAC_SECRET. */
+export function secretoQr(): string {
+  return env().QR_SECRETO ?? createHmac("sha256", env().OTP_HMAC_SECRET).update("labcontrol:qr").digest("base64url");
+}

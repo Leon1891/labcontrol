@@ -199,6 +199,19 @@ async function main() {
   registrar("Estudiante no registra entradas a nombre de otro", cod === "42501", `código=${cod}`);
   await app.query("ROLLBACK");
   
+    // 13. ACC-03: el servidor crea estudiantes por el flujo QR, pero nunca personal
+  await app.query("BEGIN");
+  await ctx(app, "", "sistema");
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO usuarios (id, correo, nombre, rol) VALUES (gen_random_uuid(), 'nuevo.estudiante@unah.hn', 'Nuevo', 'ESTUDIANTE')"));
+  registrar("El flujo QR (sistema) registra un ESTUDIANTE", cod === null, `código=${cod}`);
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO usuarios (id, correo, nombre, rol) VALUES (gen_random_uuid(), 'intruso@unah.edu.hn', 'Intruso', 'INGENIERO')"));
+  registrar("El flujo QR (sistema) no puede crear personal", cod === "42501", `código=${cod}`);
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO usuarios (id, correo, nombre, rol) VALUES (gen_random_uuid(), 'jefe@unah.edu.hn', 'Jefe', 'ADMINISTRADOR')"));
+  registrar("El flujo QR (sistema) no puede crear administradores", cod === "42501", `código=${cod}`);
+  await app.query("ROLLBACK");
   await app.end();
   await mig.end();
 

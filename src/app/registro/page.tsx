@@ -1,36 +1,70 @@
 import type { Metadata } from "next";
-import { LogOut } from "lucide-react";
+import type { ReactNode } from "react";
+import { redirect } from "next/navigation";
+import { QrCode } from "lucide-react";
 import { LogoUnah, Monograma } from "@/components/marca";
-import { requerirEstudiante } from "@/lib/auth/sesion";
-import { cerrarSesion } from "../acceso/acciones";
+import { obtenerUsuario } from "@/lib/auth/sesion";
+import { estacionesLaboratorio, sesionLaboratorioAbierta } from "@/lib/consultas";
+import { env, secretoQr } from "@/lib/env";
+import { hora } from "@/lib/formato";
+import { esTokenRegistroValido } from "@/lib/qr";
+import { FormularioRegistro } from "./formulario";
+import { PanelEstudiante } from "./panel";
 
 export const metadata: Metadata = { title: "Registro de uso" };
 
 /**
- * Flujo simplificado de estudiantes (ACC-01). Los estudiantes no ven el portal: el
- * registro de entrada, selección de estación y salida desde el teléfono llega con ACC-03.
+ * ACC-03: flujo de estudiantes desde el teléfono (pantalla simplificada, sin portal).
+ *  - Sin sesión y sin QR válido: se pide escanear el QR del laboratorio.
+ *  - Sin sesión y con QR válido: correo estudiantil → código de un solo uso.
+ *  - Con sesión de ESTUDIANTE: entrada, elegir una estación, liberarla y salir.
+ * El personal (ADMINISTRADOR o INGENIERO) vuelve al portal.
  */
-export default async function PaginaRegistro() {
-  const u = await requerirEstudiante();
+export default async function PaginaRegistro({ searchParams }: PageProps<"/registro">) {
+  const u = await obtenerUsuario();
+  if (u && u.rol !== "ESTUDIANTE") redirect("/");
+
+  let contenido: ReactNode;
+  if (u) {
+    const [estaciones, sesion] = await Promise.all([estacionesLaboratorio(u), sesionLaboratorioAbierta(u)]);
+    contenido = (
+      <PanelEstudiante
+        nombre={u.nombre}
+        entradaAbierta={sesion ? hora(sesion.entradaEn) : null}
+        disponibles={estaciones.filter((e) => e.estado === "disponible").map((e) => ({ id: e.id, numero: e.numero }))}
+        enUso={estaciones.filter((e) => e.usoPropioId).map((e) => ({ usoId: e.usoPropioId!, nombre: e.nombre }))}
+        actualizado={hora(new Date())}
+      />
+    );
+  } else {
+    const sp = await searchParams;
+    const q = typeof sp.q === "string" ? sp.q : "";
+    contenido = esTokenRegistroValido(q, secretoQr()) ? (
+      <div className="tarjeta p-6">
+        <FormularioRegistro q={q} dominios={env().DOMINIOS_ESTUDIANTES} />
+      </div>
+    ) : (
+      <div className="tarjeta p-6 text-center">
+        <QrCode className="mx-auto size-10 text-institucional" aria-hidden strokeWidth={1.5} />
+        <h2 className="mt-3 text-[17px] font-semibold text-institucional">Escanea el código QR del laboratorio</h2>
+        <p className="mt-1 text-sm text-tenue">Para registrar tu uso, escanea con tu teléfono el código QR que está en la entrada del laboratorio.</p>
+      </div>
+    );
+  }
+
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      <div className="aparecer w-full max-w-[400px]">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-5 flex items-center gap-4">
-            <LogoUnah alto={52} />
-            <Monograma tam={48} />
+    <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-8">
+      <div className="aparecer w-full max-w-[420px]">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-4 flex items-center gap-4">
+            <LogoUnah alto={44} />
+            <Monograma tam={40} />
           </div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-institucional">Registro de uso del laboratorio</h1>
+          <h1 className="text-[22px] font-semibold tracking-tight text-institucional">Registro de uso</h1>
+          <p className="mt-0.5 text-xs text-sutil">Laboratorio de Ingeniería en Sistemas — UNAH Comayagua</p>
         </div>
-        <div className="tarjeta p-6 text-center">
-          <p className="text-sm">Hola, <b className="font-medium">{u.nombre}</b>.</p>
-          <p className="mt-2 text-sm text-tenue">El registro de entrada y de estación desde el teléfono estará disponible próximamente.</p>
-          <form action={cerrarSesion} className="mt-5">
-            <button className="boton-secundario w-full">
-              <LogOut className="size-4" aria-hidden /> Cerrar sesión
-            </button>
-          </form>
-        </div>
+        {contenido}
+        <div className="mx-auto mt-6 h-0.5 w-10 rounded-full bg-dorado/70" />
       </div>
     </main>
   );

@@ -68,6 +68,17 @@ export function correoInstitucionalSchema(dominios: readonly string[], mensaje: 
     .refine((v) => esCorreoDeDominios(v, dominios), mensaje);
 }
 
+/** Nombre inicial a partir del correo: "juan.perez@unah.hn" → "Juan Perez". */
+export function nombreDesdeCorreo(correo: string): string {
+  const usuario = normalizarCorreo(correo).split("@")[0] ?? "";
+  const nombre = usuario
+    .split(/[._+-]+/)
+    .filter((p) => /[a-z]/.test(p))
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join(" ")
+    .slice(0, 120);
+  return nombre || "Estudiante";
+}
 // Compatibilidad: valores con los dominios predeterminados.
 export const MENSAJE_DOMINIO = mensajeDominioDocente();
 export const correoDocenteSchema = correoInstitucionalSchema(DOMINIOS_DOCENTES_PREDETERMINADOS, MENSAJE_DOMINIO);
