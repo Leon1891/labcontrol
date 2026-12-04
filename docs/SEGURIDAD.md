@@ -82,3 +82,19 @@ Nota: con RLS, `INSERT … RETURNING` exige que la fila insertada sea legible. P
 ## Secretos
 
 `.env` generado con secretos aleatorios (`scripts/configurar-entorno.ps1`) y excluido de Git. El repositorio solo contiene `.env.example`.
+
+## QR de estudiantes (ACC-03 y ACC-04)
+
+- El QR **solo abre** el flujo `/registro`; **no autentica**. Para tener sesión, el estudiante siempre verifica su correo estudiantil con un código de un solo uso (el mismo mecanismo OTP del personal).
+- El QR de estudiantes se **proyecta** desde `/qr/pantalla` (solo personal) y **cambia cada `QR_VENTANA_SEGUNDOS`** (60 s por defecto). El token es `HMAC-SHA256(QR_SECRETO, ventana)`, se compara en tiempo constante y el servidor acepta la ventana actual y la anterior.
+- El QR impreso (`/qr`) es solo para el **personal** y lleva a `/acceso`.
+- Restricción opcional por red: con `CONFIAR_PROXY=true` y `LAB_REDES_PERMITIDAS` (CIDR IPv4), el registro solo se acepta desde esas redes.
+
+**Limitaciones conocidas (aceptadas):**
+
+1. Una **foto del QR enviada a otra persona** sigue funcionando mientras su ventana esté vigente (hasta 2 minutos con la configuración por defecto).
+2. La **red no es una prueba fiable de presencia**: el Wi-Fi del laboratorio puede alcanzar pasillos o aulas vecinas, y sin proxy de confianza la IP no se puede verificar (por eso la restricción solo se aplica con `CONFIAR_PROXY=true`).
+3. Una vez verificado, el estudiante conserva su sesión hasta 4 horas aunque salga del laboratorio.
+4. Cambiar `QR_SECRETO` invalida de inmediato los QR proyectados (la pantalla se actualiza sola).
+
+Estas medidas **reducen** los registros desde fuera del laboratorio, pero no los hacen imposibles; la supervisión docente (ACC-05) sigue siendo necesaria.

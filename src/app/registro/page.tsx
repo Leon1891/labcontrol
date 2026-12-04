@@ -7,7 +7,7 @@ import { obtenerUsuario } from "@/lib/auth/sesion";
 import { estacionesLaboratorio, sesionLaboratorioAbierta } from "@/lib/consultas";
 import { env, secretoQr } from "@/lib/env";
 import { hora } from "@/lib/formato";
-import { esTokenRegistroValido } from "@/lib/qr";
+import { esTokenRegistroVigente } from "@/lib/qr";
 import { FormularioRegistro } from "./formulario";
 import { PanelEstudiante } from "./panel";
 
@@ -39,7 +39,7 @@ export default async function PaginaRegistro({ searchParams }: PageProps<"/regis
   } else {
     const sp = await searchParams;
     const q = typeof sp.q === "string" ? sp.q : "";
-    contenido = esTokenRegistroValido(q, secretoQr()) ? (
+        contenido = esTokenRegistroVigente(q, secretoQr(), env().QR_VENTANA_SEGUNDOS) ? (
       <div className="tarjeta p-6">
         <FormularioRegistro q={q} dominios={env().DOMINIOS_ESTUDIANTES} />
       </div>
@@ -47,7 +47,7 @@ export default async function PaginaRegistro({ searchParams }: PageProps<"/regis
       <div className="tarjeta p-6 text-center">
         <QrCode className="mx-auto size-10 text-institucional" aria-hidden strokeWidth={1.5} />
         <h2 className="mt-3 text-[17px] font-semibold text-institucional">Escanea el código QR del laboratorio</h2>
-        <p className="mt-1 text-sm text-tenue">Para registrar tu uso, escanea con tu teléfono el código QR que está en la entrada del laboratorio.</p>
+        <p className="mt-1 text-sm text-tenue">Para registrar tu uso, escanea con tu teléfono el código QR que se muestra en la pantalla del laboratorio. El código cambia cada minuto: si escaneaste una foto o un código anterior, vuelve a escanear.</p>
       </div>
     );
   }
