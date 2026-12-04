@@ -99,7 +99,7 @@ async function main() {
   await ctx(app, admin);
   // Independencia del estado actual: se cierran (dentro de esta transacción revertida)
   // las entradas y usos abiertos que existan.
-  await app.query("UPDATE sesiones_uso SET fin_en = now() WHERE fin_en IS NULL");
+  await app.query("UPDATE sesiones_uso SET fin_en = now(), cerrada_por = 'ADMIN', motivo_cierre = 'Preparación de la prueba' WHERE fin_en IS NULL");
   await app.query("UPDATE sesiones_laboratorio SET salida_en = now() WHERE salida_en IS NULL");
   await app.query("INSERT INTO sesiones_laboratorio (id, usuario_id) VALUES ('00000000-0000-4000-8000-000000000001', $1)", [admin]);
   await ctx(app, ing);
@@ -211,7 +211,48 @@ async function main() {
   cod = await intentar(app, () =>
     app.query("INSERT INTO usuarios (id, correo, nombre, rol) VALUES (gen_random_uuid(), 'jefe@unah.edu.hn', 'Jefe', 'ADMINISTRADOR')"));
   registrar("El flujo QR (sistema) no puede crear administradores", cod === "42501", `código=${cod}`);
+    await app.query("ROLLBACK");
+
+  // 14. ACC-05: una estación por estudiante, hora del servidor y supervisión del personal
+  await app.query("BEGIN");
+  await ctx(app, admin);
+  await app.query("UPDATE sesiones_uso SET fin_en = now(), cerrada_por = 'ADMIN', motivo_cierre = 'Preparación de la prueba' WHERE fin_en IS NULL");
+  await app.query("UPDATE sesiones_laboratorio SET salida_en = now() WHERE salida_en IS NULL");
+  const alumno = (await app.query(
+    "INSERT INTO usuarios (id, correo, nombre, rol) VALUES (gen_random_uuid(), 'alumno.uso@unah.hn', 'Alumno Uso', 'ESTUDIANTE') RETURNING id",
+  )).rows[0].id as string;
+  const libres = (await app.query("SELECT id FROM estaciones WHERE NOT es_externa ORDER BY codigo LIMIT 3")).rows.map((x) => x.id as string);
+  await ctx(app, alumno);
+  await app.query("INSERT INTO sesiones_laboratorio (id, usuario_id) VALUES ('00000000-0000-4000-8000-000000000003', $1)", [alumno]);
+  const usoAlumno = (await app.query(
+    "INSERT INTO sesiones_uso (id, sesion_laboratorio_id, estacion_id, usuario_id, inicio_en) VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000003', $1, $2, '2020-01-01') RETURNING id, inicio_en",
+    [libres[0], alumno],
+  )).rows[0];
+  registrar("La hora de inicio la fija el servidor (se ignora la del cliente)", Date.now() - new Date(usoAlumno.inicio_en).getTime() < 60_000, String(usoAlumno.inicio_en));
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO sesiones_uso (id, sesion_laboratorio_id, estacion_id, usuario_id) VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000003', $1, $2)", [libres[1], alumno]));
+  registrar("Un estudiante no puede usar dos estaciones a la vez (trigger)", cod === "23514", `código=${cod}`);
+  r = await app.query("SELECT count(*)::int n FROM lc.nombres_usuarios(ARRAY[$1]::uuid[])", [ing]);
+  registrar("Estudiante no obtiene nombres de otras personas", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  await ctx(app, ing);
+  await app.query("INSERT INTO sesiones_laboratorio (id, usuario_id) VALUES ('00000000-0000-4000-8000-000000000004', $1)", [ing]);
+  await app.query("INSERT INTO sesiones_uso (id, sesion_laboratorio_id, estacion_id, usuario_id) VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000004', $1, $2)", [libres[1], ing]);
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO sesiones_uso (id, sesion_laboratorio_id, estacion_id, usuario_id) VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000004', $1, $2)", [libres[2], ing]));
+  registrar("El personal puede usar varias estaciones", cod === null, `código=${cod}`);
+  r = await app.query("SELECT nombre FROM lc.nombres_usuarios(ARRAY[$1]::uuid[])", [alumno]);
+  registrar("El personal ve el nombre de quien ocupa una estación (supervisión)", r.rows[0]?.nombre === "Alumno Uso", JSON.stringify(r.rows));
+  cod = await intentar(app, () => app.query("UPDATE sesiones_uso SET fin_en = now() WHERE id = $1", [usoAlumno.id]));
+  registrar("Un uso no puede cerrarse sin indicar cómo (CHECK)", cod === "23514", `código=${cod}`);
+  cod = await intentar(app, () => app.query("UPDATE sesiones_uso SET fin_en = now(), cerrada_por = 'ADMIN' WHERE id = $1", [usoAlumno.id]));
+  registrar("El cierre por el personal exige un motivo (CHECK)", cod === "23514", `código=${cod}`);
+  r = await app.query("UPDATE sesiones_uso SET fin_en = now(), cerrada_por = 'ADMIN', motivo_cierre = 'Equipo necesario para clase' WHERE id = $1", [usoAlumno.id]);
+  registrar("El ingeniero cierra con motivo la sesión de uso de otra persona", r.rowCount === 1, `filas afectadas=${r.rowCount}`);
+  await ctx(app, alumno);
+  r = await app.query("UPDATE sesiones_uso SET fin_en = now(), cerrada_por = 'USUARIO' WHERE usuario_id = $1 AND fin_en IS NULL", [ing]);
+  registrar("Un estudiante no puede cerrar usos ajenos", r.rowCount === 0, `filas afectadas=${r.rowCount}`);
   await app.query("ROLLBACK");
+
   await app.end();
   await mig.end();
 

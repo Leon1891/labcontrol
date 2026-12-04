@@ -21,14 +21,15 @@ export type EstacionMapa = {
 const ctx = (u: UsuarioActual) => ({ usuarioId: u.id });
 
 /**
- * Nombres de usuarios visibles según RLS: el administrador ve todos; un ingeniero
- * solo el suyo. Los demás se muestran como "Otro usuario".
+ * Nombres de las personas para el PERSONAL (ADMINISTRADOR o INGENIERO), mediante la función
+ * lc.nombres_usuarios (ACC-05): no abre la tabla usuarios. Para un estudiante devuelve un
+ * mapa vacío y los demás se muestran como "Otro usuario".
  */
 async function nombres(tx: Tx, ids: (string | null | undefined)[]) {
   const unicos = [...new Set(ids.filter((x): x is string => Boolean(x)))];
   if (unicos.length === 0) return new Map<string, string>();
-  const filas = await tx.usuario.findMany({ where: { id: { in: unicos } }, select: { id: true, nombre: true } });
-  return new Map(filas.map((f) => [f.id, f.nombre]));
+  const filas = await tx.$queryRaw<{ id: string; nombre: string }[]>`SELECT "id", "nombre" FROM lc.nombres_usuarios(${unicos}::uuid[])`;
+    return new Map(filas.map((f) => [f.id, f.nombre]));
 }
 
 /** Estaciones del laboratorio con su estado derivado (excluye equipos externos). */
@@ -221,5 +222,30 @@ export async function historial(u: UsuarioActual) {
       ...mantenimientos.map((x) => x.realizadoPorId),
     ]);
     return { entradas, usos, fallas, mantenimientos, cambiosComponentes, nombres: Object.fromEntries(mapa) as Record<string, string> };
+  });
+}
+
+export type UsoActivo = { id: string; estacion: string; nombre: string; rol: string | null; inicioEn: Date };
+
+/** ACC-05: sesiones de uso abiertas para la supervisión del personal (más antiguas primero). */
+export async function usosActivos(u: UsuarioActual): Promise<UsoActivo[]> {
+  return conContexto(ctx(u), async (tx) => {
+    const usos = await tx.sesionUso.findMany({
+      where: { finEn: null },
+      orderBy: { inicioEn: "asc" },
+      select: { id: true, usuarioId: true, inicioEn: true, estacion: { select: { codigo: true } } },
+    });
+    const ids = [...new Set(usos.map((x) => x.usuarioId))];
+    const personas = ids.length
+      ? await tx.$queryRaw<{ id: string; nombre: string; rol: string }[]>`SELECT "id", "nombre", "rol" FROM lc.nombres_usuarios(${ids}::uuid[])`
+      : [];
+    const porId = new Map(personas.map((p) => [p.id, p]));
+    return usos.map((x) => ({
+      id: x.id,
+      estacion: x.estacion.codigo,
+      nombre: porId.get(x.usuarioId)?.nombre ?? "Otro usuario",
+      rol: porId.get(x.usuarioId)?.rol ?? null,
+      inicioEn: x.inicioEn,
+    }));
   });
 }
