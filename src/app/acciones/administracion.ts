@@ -4,21 +4,22 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { exigirAdmin } from "@/lib/auth/sesion";
 import { auditar } from "@/lib/auditoria";
-import { correoDocenteSchema } from "@/lib/correo";
+import { correoInstitucionalSchema, mensajeDominioDocente } from "@/lib/correo";
+import { env } from "@/lib/env";
 import { conContexto, esErrorUnico } from "@/lib/db";
 
 export type EstadoAdmin = { ok?: boolean; error?: string; mensaje?: string };
 
-const autorizarSchema = z.object({
-  correo: correoDocenteSchema,
+const autorizarSchema = () => z.object({
+  correo: correoInstitucionalSchema(env().DOMINIOS_DOCENTES, mensajeDominioDocente(env().DOMINIOS_DOCENTES)),
   nombre: z.string().trim().min(3, "Indique el nombre completo").max(120),
   rol: z.enum(["ADMINISTRADOR", "INGENIERO"]),
 });
 
-/** Autoriza a un docente (solo dominio @unah.edu.hn). No existe registro público. */
+/** Autoriza a un docente (solo dominios DOMINIOS_DOCENTES). No existe registro público. */
 export async function autorizarUsuario(_: EstadoAdmin, form: FormData): Promise<EstadoAdmin> {
   const u = await exigirAdmin();
-  const v = autorizarSchema.safeParse(Object.fromEntries(form));
+  const v = autorizarSchema().safeParse(Object.fromEntries(form));
   if (!v.success) return { error: v.error.issues[0]?.message };
   try {
     await conContexto({ usuarioId: u.id }, async (tx) => {

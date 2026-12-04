@@ -5,7 +5,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { conContexto } from "@/lib/db";
-import { correoDocenteSchema } from "@/lib/correo";
+import { correoInstitucionalSchema, mensajeDominioDocente } from "@/lib/correo";
+import { env } from "@/lib/env";
 import { auditar } from "@/lib/auditoria";
 import { enviarCodigoAcceso } from "@/lib/mail";
 import { permitirSolicitud } from "@/lib/limite";
@@ -44,7 +45,8 @@ async function ip() {
  * autorizados, de modo que no se revela qué correos están registrados.
  */
 export async function solicitarCodigo(_: EstadoAcceso, form: FormData): Promise<EstadoAcceso> {
-  const v = correoDocenteSchema.safeParse(form.get("correo"));
+  const dominios = env().DOMINIOS_DOCENTES;
+  const v = correoInstitucionalSchema(dominios, mensajeDominioDocente(dominios)).safeParse(form.get("correo"));
   if (!v.success) return { paso: "correo", error: v.error.issues[0]?.message };
   const correo = v.data;
   const dirIp = await ip();
@@ -81,14 +83,14 @@ export async function solicitarCodigo(_: EstadoAcceso, form: FormData): Promise<
   return { paso: "codigo", correo, mensaje: MENSAJE_NEUTRO };
 }
 
-const verificarSchema = z.object({
-  correo: correoDocenteSchema,
+const verificarSchema = () => z.object({
+  correo: correoInstitucionalSchema(env().DOMINIOS_DOCENTES, mensajeDominioDocente(env().DOMINIOS_DOCENTES)),
   codigo: z.string().trim().regex(/^\d{6}$/, "El código tiene 6 dígitos."),
 });
 
 /** Paso 2: verificar el código y emitir el JWT de corta duración y la sesión revocable. */
 export async function verificarCodigo(_: EstadoAcceso, form: FormData): Promise<EstadoAcceso> {
-  const v = verificarSchema.safeParse({ correo: form.get("correo"), codigo: form.get("codigo") });
+  const v = verificarSchema().safeParse({ correo: form.get("correo"), codigo: form.get("codigo") });
   const correoForm = typeof form.get("correo") === "string" ? String(form.get("correo")) : undefined;
   if (!v.success) return { paso: "codigo", correo: correoForm, error: v.error.issues[0]?.message };
   const { correo, codigo } = v.data;

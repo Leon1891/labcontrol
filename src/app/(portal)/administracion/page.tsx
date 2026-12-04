@@ -29,7 +29,7 @@ export default async function PaginaAdministracion() {
       <section className="tarjeta mb-5 p-5">
         <h2 className="mb-1 text-[15px] font-semibold">Autorizar acceso</h2>
         <p className="mb-4 text-xs text-sutil">Solo correos docentes @unah.edu.hn. Las cuentas estudiantiles (@unah.hn) y externas se rechazan.</p>
-        <FormularioAutorizar />
+        <FormularioAutorizar dominios={env().DOMINIOS_DOCENTES} />
       </section>
 
       <section className="tarjeta mb-5 overflow-hidden">
