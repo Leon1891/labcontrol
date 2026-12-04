@@ -98,3 +98,11 @@ Nota: con RLS, `INSERT … RETURNING` exige que la fila insertada sea legible. P
 4. Cambiar `QR_SECRETO` invalida de inmediato los QR proyectados (la pantalla se actualiza sola).
 
 Estas medidas **reducen** los registros desde fuera del laboratorio, pero no los hacen imposibles; la supervisión docente (ACC-05) sigue siendo necesaria.
+
+## Control de uso, historial y exportaciones (ACC-05 a ACC-09)
+
+- Las reglas de uso por rol se validan en la base de datos (trigger y políticas RLS), no solo en la interfaz.
+- Un estudiante solo ve sus propios usos y entradas; no ve nombres de otras personas.
+- Las exportaciones CSV exigen sesión de personal (401 sin sesión, 403 para estudiantes), no se guardan en caché (`Cache-Control: private, no-store`) y neutralizan celdas que empiezan con `=`, `+`, `-`, `@`, tabulador o retorno para evitar inyección de fórmulas en Excel.
+- `Content-Security-Policy` restringe scripts, estilos, imágenes y formularios al propio sitio y prohíbe incrustar la aplicación en otros sitios (`frame-ancestors 'none'`).
+- Con `CONFIAR_PROXY=true` la IP se toma solo de la **última** entrada de `X-Forwarded-For` (la que agrega Nginx); nunca de `X-Real-IP` ni de entradas que envía el cliente.

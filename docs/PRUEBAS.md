@@ -84,6 +84,16 @@ Total: 28 · Pasan: 28 · Fallan: 0
 | Formularios se vaciaban tras un error | Restablecimiento automático de React 19 | Se devuelven y restauran los valores enviados |
 | Desbordamiento horizontal en el dashboard | Columna `1fr` con texto truncado | `minmax(0, 1fr)` |
 
+## Pruebas del control de acceso y uso (Colaboradora 2)
+
+Resultados del 4 de diciembre de 2026 en la computadora de desarrollo:
+
+| Prueba | Comando | Resultado | Qué comprueba |
+| --- | --- | --- | --- |
+| Unitarias | `npm test` | 68/68 | QR rotativo y redes (CIDR), IP detrás de proxy, rangos en hora de Honduras, CSV seguro, agregación de horas (incluye usos que cruzan la medianoche) |
+| RLS | `npm run test:rls` | 60/60 | Secciones 13 a 16: autorregistro de estudiantes, una estación por estudiante, cierre por el personal con motivo, cierre automático, historial solo propio |
+| Concurrencia | `npm run test:concurrencia` | 6/6 | Dos peticiones simultáneas: misma estación y mismo estudiante; solo una gana |
+| Flujo HTTP | `npm run test:flujo` | 39/39 | Dominio estudiantil, `/registro` con QR vigente, anterior y vencido, rutas nuevas protegidas, CSP |
 ## No probado en este avance
 
 - Envío real por Brevo o SMTP institucional (no hay credenciales autorizadas; solo buzón local).

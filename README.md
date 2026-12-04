@@ -33,12 +33,12 @@ Avance global estimado: **≈ 60 %** (método y detalle en [docs/AUDITORIA.md](d
 | Captura automática de hardware (PowerShell + CIM) | ✅ Implementada |
 | Acceso docente `@unah.edu.hn` con código OTP, JWT y sesiones revocables | ✅ Implementado (correo en buzón local de pruebas) |
 | Roles ADMINISTRADOR e INGENIERO, administración de accesos | ✅ Implementado |
-| Mapa interactivo SVG con disponibilidad | 🟡 Funcional: falta actualización automática; distribución provisional |
-| Entrada, uso y salida de estaciones (sin doble asignación) | 🟡 Funcional para docentes; faltan estudiantes y sesiones abandonadas |
+| Mapa interactivo SVG con disponibilidad | ✅ Implementado con actualización automática cada 20 s; distribución provisional |
+| Entrada, uso y salida de estaciones (sin doble asignación) | ✅ Implementado por rol: estudiante una estación, cierre por el personal con motivo y cierre automático |
 | Incidentes | 🟡 Reportar y resolver; falta el seguimiento completo |
-| Acceso de estudiantes mediante QR | ⏳ Pendiente (solo existe un QR imprimible estático) |
+| Acceso de estudiantes mediante QR | ✅ Implementado: QR rotativo, correo `@unah.hn`, OTP y restricción opcional de red |
 | Importación del inventario desde Excel | ⏳ Pendiente (el Excel definitivo aún no está disponible) |
-| Historial con filtros y reportes administrativos | ⏳ Pendiente |
+| Historial con filtros y reportes administrativos | ✅ Implementado (filtros, paginación, reportes de uso y CSV) |
 | Despliegue en el VPS del laboratorio | ⏳ Documentado, no ejecutado |
 
 El trabajo pendiente se gestiona en [GitHub Issues](https://github.com/Leon1891/labcontrol/issues).
@@ -48,6 +48,8 @@ El trabajo pendiente se gestiona en [GitHub Issues](https://github.com/Leon1891/
 - **Inventario:** estaciones identificadas por código lógico, código patrimonial, número de serie y número de caja (campos distintos); componentes (CPU, monitor, teclado, mouse, cables, accesorios) con historial de asignación.
 - **Captura de hardware:** un script de solo lectura obtiene procesador, RAM, discos, GPU, placa y sistema operativo, y los envía con una autorización temporal de un solo uso.
 - **Laboratorio:** mapa del aula con estados (disponible, ocupada, con falla, mantenimiento), entrada y salida, selección de estaciones y reporte de fallas.
+- **Estudiantes:** entrada con el QR rotativo del laboratorio y correo `@unah.hn`; una estación a la vez.
+- **Historial y reportes:** filtros por fecha, estación, persona y rol; horas de uso y ocupación por franja; exportación CSV.
 - **Accesos:** sin contraseñas. Código de verificación por correo institucional, sesiones revocables al instante y autorización por rol en el servidor y en la base de datos.
 - **Auditoría:** registro inmutable de las acciones relevantes.
 
@@ -115,6 +117,7 @@ npm.cmd run typecheck    # TypeScript
 npm.cmd run lint         # ESLint
 npm.cmd test             # pruebas unitarias (Vitest)
 npm.cmd run test:rls     # políticas Row Level Security contra PostgreSQL
+npm.cmd run test:concurrencia  # dos usos simultáneos del mismo estudiante (solo uno gana)
 npm.cmd run test:flujo   # rutas y protecciones HTTP (requiere la aplicación en ejecución)
 npm.cmd run build        # compilación de producción
 ```
@@ -162,6 +165,7 @@ main ← develop ← feat/inventario-laboratorio   (Colaboradora 1)
 | [docs/SEGURIDAD.md](docs/SEGURIDAD.md) · [SECURITY.md](SECURITY.md) | Controles y reporte de vulnerabilidades |
 | [docs/DESPLIEGUE_VPS.md](docs/DESPLIEGUE_VPS.md) · [docs/RESPALDOS.md](docs/RESPALDOS.md) | Producción, respaldos y restauración |
 | [docs/ACCESO.md](docs/ACCESO.md) · [docs/PRUEBAS.md](docs/PRUEBAS.md) · [docs/AVANCE_1.md](docs/AVANCE_1.md) | Avance 1 |
+| [docs/ACCESO_ESTUDIANTES.md](docs/ACCESO_ESTUDIANTES.md) | Guía de una página para estudiantes |
 
 ## Seguridad
 
