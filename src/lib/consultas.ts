@@ -3,6 +3,8 @@ import type { EstadoEstacion, TipoComponente } from "@/generated/prisma/enums";
 import type { UsuarioActual } from "./auth/sesion";
 import { conContexto, type Tx } from "./db";
 import { estadoVisual, type EstadoVisual } from "./estado";
+import { auditar } from "./auditoria";
+import { env } from "./env";
 
 export type EstacionMapa = {
   id: string;
@@ -32,8 +34,41 @@ async function nombres(tx: Tx, ids: (string | null | undefined)[]) {
     return new Map(filas.map((f) => [f.id, f.nombre]));
 }
 
+/* ---------- ACC-06: cierre perezoso de usos abandonados ---------- */
+
+let cierreEnCurso: Promise<number> | null = null;
+let ultimoCierre = 0;
+
+/**
+ * Cierra (como 'sistema') los usos abiertos hace más de USO_MAX_HORAS, con cerrada_por =
+ * AUTOMATICO y queda auditado. Se ejecuta al consultar el mapa, como máximo una vez por minuto
+ * por proceso (no requiere tareas programadas externas).
+ */
+export async function cerrarUsosAbandonados(): Promise<number> {
+  if (cierreEnCurso) return cierreEnCurso;
+  if (Date.now() - ultimoCierre < 60_000) return 0;
+  ultimoCierre = Date.now();
+  const horas = env().USO_MAX_HORAS;
+  cierreEnCurso = conContexto({ sistema: true }, async (tx) => {
+    const [{ n }] = await tx.$queryRaw<{ n: number }[]>`SELECT lc.cerrar_usos_abandonados(${horas}::int) AS n`;
+    if (n > 0) {
+      await auditar(tx, { accion: "USOS_CERRADOS_AUTOMATICAMENTE", entidad: "sesion_uso", detalles: { cantidad: n, horas } });
+    }
+    return n;
+  })
+    .catch((e) => {
+      console.error("[uso] error al cerrar usos abandonados", e);
+      return 0;
+    })
+    .finally(() => {
+      cierreEnCurso = null;
+    });
+  return cierreEnCurso;
+}
+
 /** Estaciones del laboratorio con su estado derivado (excluye equipos externos). */
 export async function estacionesLaboratorio(u: UsuarioActual): Promise<EstacionMapa[]> {
+  await cerrarUsosAbandonados();
   return conContexto(ctx(u), async (tx) => {
     const filas = await tx.estacion.findMany({
       where: { esExterna: false, laboratorioId: { not: null } },
@@ -229,6 +264,7 @@ export type UsoActivo = { id: string; estacion: string; nombre: string; rol: str
 
 /** ACC-05: sesiones de uso abiertas para la supervisión del personal (más antiguas primero). */
 export async function usosActivos(u: UsuarioActual): Promise<UsoActivo[]> {
+  await cerrarUsosAbandonados();
   return conContexto(ctx(u), async (tx) => {
     const usos = await tx.sesionUso.findMany({
       where: { finEn: null },

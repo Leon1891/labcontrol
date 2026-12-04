@@ -253,6 +253,42 @@ async function main() {
   registrar("Un estudiante no puede cerrar usos ajenos", r.rowCount === 0, `filas afectadas=${r.rowCount}`);
   await app.query("ROLLBACK");
 
+    // 15. ACC-06: cierre automático de usos abandonados (datos sintéticos con fecha simulada)
+  const ABANDONO = { usuario: "00000000-0000-4000-9000-0000000000d0", estacion: "00000000-0000-4000-9000-0000000000d1", lab: "00000000-0000-4000-9000-0000000000d2", uso: "00000000-0000-4000-9000-0000000000d3" };
+  const limpiarAbandono = async () => {
+    await mig.query("BEGIN");
+    await mig.query("SELECT set_config('lc.contexto', 'mantenimiento', true)");
+    await mig.query("DELETE FROM sesiones_uso WHERE usuario_id = $1", [ABANDONO.usuario]);
+    await mig.query("DELETE FROM sesiones_laboratorio WHERE usuario_id = $1", [ABANDONO.usuario]);
+    await mig.query("DELETE FROM usuarios WHERE id = $1", [ABANDONO.usuario]);
+    await mig.query("DELETE FROM estaciones WHERE id = $1", [ABANDONO.estacion]);
+    await mig.query("COMMIT");
+  };
+  await limpiarAbandono();
+  await mig.query("BEGIN");
+  await mig.query("SELECT set_config('lc.contexto', 'mantenimiento', true)");
+  await mig.query("INSERT INTO usuarios (id, correo, nombre, rol) VALUES ($1, 'abandono.demo@unah.edu.hn', 'Abandono Demo', 'INGENIERO')", [ABANDONO.usuario]);
+  await mig.query("INSERT INTO estaciones (id, codigo, nombre, actualizado_en) VALUES ($1, 'DEMO-ABANDONO', 'Abandono', now())", [ABANDONO.estacion]);
+  await mig.query("INSERT INTO sesiones_laboratorio (id, usuario_id, entrada_en) VALUES ($1, $2, now() - interval '10 hours')", [ABANDONO.lab, ABANDONO.usuario]);
+  await mig.query("INSERT INTO sesiones_uso (id, sesion_laboratorio_id, estacion_id, usuario_id, inicio_en) VALUES ($1, $2, $3, $4, now() - interval '10 hours')", [ABANDONO.uso, ABANDONO.lab, ABANDONO.estacion, ABANDONO.usuario]);
+  await mig.query("COMMIT");
+  try {
+    await app.query("BEGIN");
+    await ctx(app, ing);
+    cod = await intentar(app, () => app.query("SELECT lc.cerrar_usos_abandonados(8)"));
+    registrar("Solo el sistema ejecuta el cierre automático", cod === "42501", `código=${cod}`);
+    await ctx(app, "", "sistema");
+    r = await app.query("SELECT lc.cerrar_usos_abandonados(8) AS n");
+    registrar("Un uso de hace 10 h se cierra con el límite de 8 h", r.rows[0].n >= 1, `cerrados=${r.rows[0].n}`);
+    r = await app.query("SELECT cerrada_por, round(extract(epoch FROM fin_en - inicio_en) / 3600) AS horas FROM sesiones_uso WHERE id = $1", [ABANDONO.uso]);
+    registrar("Cierre AUTOMATICO con duración = límite (no crece por el abandono)", r.rows[0]?.cerrada_por === "AUTOMATICO" && Number(r.rows[0]?.horas) === 8, JSON.stringify(r.rows[0]));
+    r = await app.query("SELECT salida_en IS NOT NULL AS cerrada FROM sesiones_laboratorio WHERE id = $1", [ABANDONO.lab]);
+    registrar("La entrada abandonada también se cierra", r.rows[0]?.cerrada === true, `cerrada=${r.rows[0]?.cerrada}`);
+    await app.query("ROLLBACK");
+  } finally {
+    await limpiarAbandono();
+  }
+
   await app.end();
   await mig.end();
 

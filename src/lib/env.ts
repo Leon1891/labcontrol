@@ -33,6 +33,8 @@ const esquema = z.object({
     .pipe(z.array(z.string().refine(esCidrValido, "Red inválida en LAB_REDES_PERMITIDAS (use CIDR IPv4, p. ej. 10.20.0.0/16)"))),
   // ACC-04 y ACC-11: confiar en X-Real-IP / X-Forwarded-For solo detrás de Nginx.
   CONFIAR_PROXY: z.enum(["true", "false"]).default("false"),
+  // ACC-06: un uso abierto más de estas horas se cierra automáticamente al consultar el mapa.
+  USO_MAX_HORAS: z.coerce.number().int().min(1).max(24).default(8),
   MAIL_HOST: z.string().default("127.0.0.1"),
   MAIL_PORT: z.coerce.number().int().positive().default(1025),
   MAIL_SECURE: z.enum(["true", "false"]).default("false"),

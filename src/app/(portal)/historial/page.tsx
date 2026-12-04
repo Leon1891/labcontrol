@@ -8,6 +8,14 @@ import { Encabezado, Vacio } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Historial" };
 
+/** ACC-06: cómo terminó cada sesión de uso. */
+const CIERRE: Record<string, string> = {
+  USUARIO: "liberada por la persona",
+  SALIDA: "al registrar la salida",
+  ADMIN: "cerrada por el personal",
+  AUTOMATICO: "cierre automático por tiempo",
+};
+
 const PESTANAS = [
   { id: "entradas", etiqueta: "Entradas y salidas" },
   { id: "uso", etiqueta: "Utilización" },
@@ -26,7 +34,14 @@ export default async function PaginaHistorial({ searchParams }: PageProps<"/hist
     pestana === "entradas"
       ? h.entradas.map((x) => ({ id: x.id, principal: quien(x.usuarioId), secundario: x.salidaEn ? `Salida: ${fechaHora(x.salidaEn)}` : "Sin salida registrada", fecha: x.entradaEn }))
       : pestana === "uso"
-        ? h.usos.map((x) => ({ id: x.id, principal: `${x.estacion.codigo} · ${quien(x.usuarioId)}`, secundario: x.finEn ? `Liberada: ${fechaHora(x.finEn)}` : "En uso", fecha: x.inicioEn }))
+               ? h.usos.map((x) => ({
+            id: x.id,
+            principal: `${x.estacion.codigo} · ${quien(x.usuarioId)}`,
+            secundario: x.finEn
+              ? `Cerrada: ${fechaHora(x.finEn)} · ${x.cerradaPor ? CIERRE[x.cerradaPor] : "Liberada"}${x.motivoCierre ? ` — ${x.motivoCierre}` : ""}`
+              : "En uso",
+            fecha: x.inicioEn,
+          }))
         : pestana === "fallas"
           ? h.fallas.map((x) => ({ id: x.id, principal: `${x.estacion.codigo} · ${x.descripcion}`, secundario: `${quien(x.reportadaPorId)} · ${x.estado === "RESUELTA" ? "Resuelta" : "Abierta"}`, fecha: x.creadaEn }))
           : pestana === "reparaciones"
