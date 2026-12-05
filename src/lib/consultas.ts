@@ -1,5 +1,10 @@
 import "server-only";
-import type { EstadoEstacion, TipoComponente } from "@/generated/prisma/enums";
+import type {
+  EstadoComponente,
+  EstadoEstacion,
+  TipoComponente,
+} from "@/generated/prisma/enums";
+
 import type { UsuarioActual } from "./auth/sesion";
 import { conContexto, type Tx } from "./db";
 import { estadoVisual, type EstadoVisual } from "./estado";
@@ -170,26 +175,107 @@ export async function fichaEstacion(u: UsuarioActual, codigo: string) {
   });
 }
 
-export async function listarComponentes(u: UsuarioActual, q?: string, tipo?: TipoComponente | "TODOS") {
-  const t = q?.trim();
+export type FiltrosComponentes = {
+  q?: string;
+  tipo?: TipoComponente | "TODOS";
+  estado?: EstadoComponente | "TODOS";
+  estacionId?: string;
+  sinAsignar?: boolean;
+  pagina?: number;
+  limite?: number;
+};
+
+export async function listarComponentes(
+  u: UsuarioActual,
+  f: FiltrosComponentes = {},
+) {
+  const q = f.q?.trim();
+  const pagina = Math.max(1, Math.floor(f.pagina ?? 1));
+  const limite = Math.min(100, Math.max(1, Math.floor(f.limite ?? 20)));
+
+  const where = {
+    ...(f.tipo && f.tipo !== "TODOS" ? { tipo: f.tipo } : {}),
+    ...(f.estado && f.estado !== "TODOS"
+      ? { estado: f.estado }
+      : {}),
+    ...(q
+      ? {
+          OR: [
+            { codigoPatrimonial: { contains: q, mode: "insensitive" as const } },
+            { numeroSerie: { contains: q, mode: "insensitive" as const } },
+            { marca: { contains: q, mode: "insensitive" as const } },
+            { modelo: { contains: q, mode: "insensitive" as const } },
+          ],
+        }
+      : {}),
+    ...(f.estacionId
+      ? {
+          asignaciones: {
+            some: {
+              retiradoEn: null,
+              estacionId: f.estacionId,
+            },
+          },
+        }
+      : f.sinAsignar
+        ? {
+            asignaciones: {
+              none: { retiradoEn: null },
+            },
+          }
+        : {}),
+  };
+
+  return conContexto(ctx(u), async (tx) => {
+    const [componentes, total] = await Promise.all([
+      tx.componente.findMany({
+        where,
+        orderBy: [
+          { tipo: "asc" },
+          { codigoPatrimonial: "asc" },
+          { id: "asc" },
+        ],
+        skip: (pagina - 1) * limite,
+        take: limite,
+        include: {
+          asignaciones: {
+            where: { retiradoEn: null },
+            select: {
+              estacion: {
+                select: { codigo: true },
+              },
+            },
+          },
+        },
+      }),
+      tx.componente.count({ where }),
+    ]);
+
+    return {
+      componentes,
+      total,
+      pagina,
+      limite,
+      totalPaginas: Math.ceil(total / limite),
+    };
+  });
+}
+
+/**
+ * Todos los componentes que se pueden asociar a una estación (los que no están ya en ella),
+ * para el selector de la ficha técnica. Sin paginación: el selector debe ofrecerlos todos.
+ */
+export async function opcionesComponentes(u: UsuarioActual, estacionId: string) {
   return conContexto(ctx(u), (tx) =>
     tx.componente.findMany({
-      where: {
-        ...(tipo && tipo !== "TODOS" ? { tipo } : {}),
-        ...(t
-          ? {
-              OR: [
-                { codigoPatrimonial: { contains: t, mode: "insensitive" } },
-                { numeroSerie: { contains: t, mode: "insensitive" } },
-                { marca: { contains: t, mode: "insensitive" } },
-                { modelo: { contains: t, mode: "insensitive" } },
-              ],
-            }
-          : {}),
+      where: { asignaciones: { none: { retiradoEn: null, estacionId } } },
+      orderBy: [{ tipo: "asc" }, { codigoPatrimonial: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        tipo: true,
+        codigoPatrimonial: true,
+        asignaciones: { where: { retiradoEn: null }, select: { estacion: { select: { codigo: true } } } },
       },
-      orderBy: [{ tipo: "asc" }, { codigoPatrimonial: "asc" }],
-      take: 300,
-      include: { asignaciones: { where: { retiradoEn: null }, select: { estacion: { select: { codigo: true } } } } },
     }),
   );
 }
