@@ -15,6 +15,7 @@ datasource db {
 enum Rol {
   ADMINISTRADOR
   INGENIERO
+  ESTUDIANTE
 }
 
 enum EstadoEstacion {
@@ -247,15 +248,25 @@ model SesionLaboratorio {
   @@map("sesiones_laboratorio")
 }
 
+/// Cómo terminó una sesión de uso (ACC-05 y ACC-06; docs/CONTRATOS.md §3).
+enum CierreUso {
+  USUARIO // la persona liberó su estación
+  SALIDA // al registrar la salida del laboratorio
+  ADMIN // el personal la cerró (con motivo)
+  AUTOMATICO // superó USO_MAX_HORAS
+}
+
 /// Utilización de una estación. Una estación solo puede tener una sesión
 /// de uso abierta a la vez (índice único parcial en SQL).
 model SesionUso {
-  id                  String    @id @default(uuid()) @db.Uuid
-  sesionLaboratorioId String    @map("sesion_laboratorio_id") @db.Uuid
-  estacionId          String    @map("estacion_id") @db.Uuid
-  usuarioId           String    @map("usuario_id") @db.Uuid
-  inicioEn            DateTime  @default(now()) @map("inicio_en") @db.Timestamptz(6)
-  finEn               DateTime? @map("fin_en") @db.Timestamptz(6)
+  id                  String     @id @default(uuid()) @db.Uuid
+  sesionLaboratorioId String     @map("sesion_laboratorio_id") @db.Uuid
+  estacionId          String     @map("estacion_id") @db.Uuid
+  usuarioId           String     @map("usuario_id") @db.Uuid
+  inicioEn            DateTime   @default(now()) @map("inicio_en") @db.Timestamptz(6)
+  finEn               DateTime?  @map("fin_en") @db.Timestamptz(6)
+  cerradaPor          CierreUso? @map("cerrada_por")
+  motivoCierre        String?    @map("motivo_cierre") @db.VarChar(300)
 
   sesionLaboratorio SesionLaboratorio @relation(fields: [sesionLaboratorioId], references: [id], onDelete: Restrict)
   estacion          Estacion          @relation(fields: [estacionId], references: [id], onDelete: Restrict)

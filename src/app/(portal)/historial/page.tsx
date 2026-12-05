@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { requerirUsuario } from "@/lib/auth/sesion";
+import { requerirPersonal } from "@/lib/auth/sesion";
 import { historial } from "@/lib/consultas";
 import { TIPO_COMPONENTE } from "@/lib/estado";
 import { fechaHora } from "@/lib/formato";
 import { Encabezado, Vacio } from "@/components/ui";
+import { leerFiltroUso } from "@/lib/uso";
+import { HistorialUso } from "./uso";
 
 export const metadata: Metadata = { title: "Historial" };
 
@@ -17,7 +19,7 @@ const PESTANAS = [
 ] as const;
 
 export default async function PaginaHistorial({ searchParams }: PageProps<"/historial">) {
-  const u = await requerirUsuario();
+  const u = await requerirPersonal();
   const sp = await searchParams;
   const pestana = PESTANAS.find((p) => p.id === sp.ver)?.id ?? "entradas";
   const h = await historial(u);
@@ -26,7 +28,7 @@ export default async function PaginaHistorial({ searchParams }: PageProps<"/hist
     pestana === "entradas"
       ? h.entradas.map((x) => ({ id: x.id, principal: quien(x.usuarioId), secundario: x.salidaEn ? `Salida: ${fechaHora(x.salidaEn)}` : "Sin salida registrada", fecha: x.entradaEn }))
       : pestana === "uso"
-        ? h.usos.map((x) => ({ id: x.id, principal: `${x.estacion.codigo} · ${quien(x.usuarioId)}`, secundario: x.finEn ? `Liberada: ${fechaHora(x.finEn)}` : "En uso", fecha: x.inicioEn }))
+        ? []
         : pestana === "fallas"
           ? h.fallas.map((x) => ({ id: x.id, principal: `${x.estacion.codigo} · ${x.descripcion}`, secundario: `${quien(x.reportadaPorId)} · ${x.estado === "RESUELTA" ? "Resuelta" : "Abierta"}`, fecha: x.creadaEn }))
           : pestana === "reparaciones"
@@ -39,8 +41,13 @@ export default async function PaginaHistorial({ searchParams }: PageProps<"/hist
               }));
 
   return (
-    <div className="aparecer">
-      <Encabezado titulo="Historial" descripcion={u.rol === "ADMINISTRADOR" ? "Registro completo del laboratorio." : "Tus registros y los eventos técnicos del laboratorio."} />
+    <div className="aparecer">            
+    <Encabezado
+        titulo="Historial"
+        descripcion="Registro completo del laboratorio."
+        acciones={<Link href="/reportes/uso" className="boton-secundario">Reportes de uso</Link>}
+      />
+
       <nav aria-label="Tipo de historial" className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
         {PESTANAS.map((p) => (
           <Link key={p.id} href={`/historial?ver=${p.id}`} aria-current={p.id === pestana ? "page" : undefined}
@@ -49,7 +56,7 @@ export default async function PaginaHistorial({ searchParams }: PageProps<"/hist
           </Link>
         ))}
       </nav>
-      {filas.length === 0 ? <Vacio titulo="Sin registros" /> : (
+      {pestana === "uso" ? <HistorialUso u={u} f={leerFiltroUso(sp)} /> : filas.length === 0 ? <Vacio titulo="Sin registros" /> : (
         <ul className="tarjeta divide-y divide-borde">
           {filas.map((f) => (
             <li key={f.id} className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -62,7 +69,7 @@ export default async function PaginaHistorial({ searchParams }: PageProps<"/hist
           ))}
         </ul>
       )}
-      <p className="mt-3 text-xs text-sutil">Horas en zona America/Tegucigalpa. Últimos 50 registros.</p>
+      {pestana !== "uso" && <p className="mt-3 text-xs text-sutil">Horas en zona America/Tegucigalpa. Últimos 50 registros.</p>}
     </div>
   );
 }

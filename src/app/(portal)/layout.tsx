@@ -1,11 +1,11 @@
 import { LogOut } from "lucide-react";
 import { Marca } from "@/components/marca";
 import { NavegacionInferior, NavegacionLateral } from "@/components/navegacion";
-import { requerirUsuario } from "@/lib/auth/sesion";
+import { requerirPersonal } from "@/lib/auth/sesion";
 import { cerrarSesion } from "../acceso/acciones";
 
 export default async function LayoutPortal({ children }: LayoutProps<"/">) {
-  const u = await requerirUsuario();
+  const u = await requerirPersonal();
   const esAdmin = u.rol === "ADMINISTRADOR";
   const iniciales = u.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
 

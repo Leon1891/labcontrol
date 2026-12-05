@@ -3,9 +3,9 @@
 import { useActionState, useRef, useState } from "react";
 import { Loader2, UserPlus } from "lucide-react";
 import { autorizarUsuario, type EstadoAdmin } from "@/app/acciones/administracion";
-import { esCorreoDocente, MENSAJE_DOMINIO } from "@/lib/correo";
+import { esCorreoDocente, mensajeDominioDocente } from "@/lib/correo";
 
-export function FormularioAutorizar() {
+export function FormularioAutorizar({ dominios }: { dominios: string[] }) {
   const ref = useRef<HTMLFormElement>(null);
   const [local, setLocal] = useState<string | null>(null);
   const [estado, accion, pendiente] = useActionState<EstadoAdmin, FormData>(async (p, fd) => {
@@ -19,9 +19,9 @@ export function FormularioAutorizar() {
       action={accion}
       onSubmit={(e) => {
         const c = new FormData(e.currentTarget).get("correo");
-        if (typeof c !== "string" || !esCorreoDocente(c)) {
+                if (typeof c !== "string" || !esCorreoDocente(c, dominios)) {
           e.preventDefault();
-          setLocal(MENSAJE_DOMINIO);
+          setLocal(mensajeDominioDocente(dominios));
         } else setLocal(null);
       }}
       className="grid gap-3 sm:grid-cols-[1.2fr_1fr_160px_auto] sm:items-end"
@@ -29,7 +29,7 @@ export function FormularioAutorizar() {
     >
       <div>
         <label htmlFor="correo" className="etiqueta">Correo institucional docente</label>
-        <input id="correo" name="correo" type="email" autoCapitalize="none" className="campo" placeholder="nombre@unah.edu.hn" />
+        <input id="correo" name="correo" type="email" autoCapitalize="none" className="campo" placeholder={`nombre@${dominios[0]}`} />
       </div>
       <div>
         <label htmlFor="nombre" className="etiqueta">Nombre completo</label>

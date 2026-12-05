@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ChevronRight, Cpu, Package, Plus, Search } from "lucide-react";
-import { requerirUsuario } from "@/lib/auth/sesion";
+import { requerirPersonal } from "@/lib/auth/sesion";
 import { listarEstaciones } from "@/lib/consultas";
 import { estadoVisual } from "@/lib/estado";
 import { capacidad, relativo } from "@/lib/formato";
@@ -19,7 +19,7 @@ const FILTROS: { valor: EstadoEstacion | "TODOS"; etiqueta: string }[] = [
 ];
 
 export default async function PaginaInventario({ searchParams }: PageProps<"/inventario">) {
-  const u = await requerirUsuario();
+  const u = await requerirPersonal();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : "";
   const estado = FILTROS.find((f) => f.valor === sp.estado)?.valor ?? "TODOS";

@@ -79,7 +79,13 @@ MAIL_PASSWORD=<contraseña smtp>
 MAIL_FROM="LabControl <no-responder@<dominio>>"
 APP_URL=https://<dominio-o-subdominio-institucional>
 NODE_ENV=production
-# Planificadas (ver docs/CONTRATOS.md §9): DOMINIOS_DOCENTES, DOMINIOS_ESTUDIANTES, QR_SECRETO, CONFIAR_PROXY=true, ...
+# Accesos y QR (ACC-02, ACC-03, ACC-04, ACC-11)
+DOMINIOS_DOCENTES=unah.edu.hn
+DOMINIOS_ESTUDIANTES=unah.hn
+QR_SECRETO=<openssl rand -base64 48>
+QR_VENTANA_SEGUNDOS=60
+LAB_REDES_PERMITIDAS=<red del laboratorio en CIDR, p. ej. 10.20.0.0/16, o vacío>
+CONFIAR_PROXY=true   # obligatorio detrás de Nginx: los límites por IP usan X-Forwarded-For
 ```
 
 ```bash
@@ -148,6 +154,33 @@ Si el VPS solo es accesible dentro de la red institucional sin un dominio públi
 ## 7. Correo
 
 Configurar el SMTP institucional o un proveedor autorizado (por ejemplo Brevo, que tiene un plan gratuito) **con credenciales propias de este proyecto**. No reutilizar las credenciales de Cloud Web. Verificar el remitente (SPF/DKIM) para que los códigos no lleguen a spam.
+
+### Ejemplo con Brevo
+
+1. En Brevo: **Settings → SMTP & API → pestaña SMTP**. Copie el **Login** y genere una **SMTP key** (no confundir con la API key: el relay SMTP solo acepta la clave SMTP).
+2. En **Senders & domains**, verifique el dominio o el correo remitente y publique los registros SPF/DKIM que indica Brevo.
+3. En el `.env` del VPS:
+
+   ```ini
+   MAIL_HOST=smtp-relay.brevo.com
+   MAIL_PORT=587
+   MAIL_SECURE=false            # 587 usa STARTTLS; la aplicación lo exige fuera del buzón local
+   MAIL_USER=<login SMTP de Brevo>
+   MAIL_PASSWORD=<clave SMTP>
+   MAIL_FROM="LabControl <no-responder@<dominio verificado>>"
+   ```
+
+4. Reinicie la aplicación y pida un código con un correo autorizado. En producción el asunto es “Tu código de acceso a LabControl” (sin el código).
+
+### Si el correo no llega
+
+| Registro del servidor | Causa probable |
+| --- | --- |
+| `[correo] no se pudo enviar el código de acceso (EAUTH)` o `(SMTP 535)` | Login o clave SMTP incorrectos (se usó la API key o el host como usuario) |
+| `(ETIMEDOUT)` / `(ECONNECTION)` | El VPS no alcanza el puerto 587 (firewall institucional) |
+| Sin error, pero no llega | Remitente sin verificar o SPF/DKIM pendientes: revisar spam y el panel de Brevo |
+
+El usuario siempre ve el mismo mensaje neutro (“Si el correo está autorizado, recibirás un código de 6 dígitos…”), aunque el envío falle: así no se revela qué correos existen. El registro no guarda el destinatario, el código ni las credenciales.
 
 ## 8. Actualizaciones
 
