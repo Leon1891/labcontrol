@@ -175,7 +175,6 @@ export async function fichaEstacion(u: UsuarioActual, codigo: string) {
   });
 }
 
-
 export type FiltrosComponentes = {
   q?: string;
   tipo?: TipoComponente | "TODOS";
@@ -260,6 +259,25 @@ export async function listarComponentes(
       totalPaginas: Math.ceil(total / limite),
     };
   });
+}
+
+/**
+ * Todos los componentes que se pueden asociar a una estación (los que no están ya en ella),
+ * para el selector de la ficha técnica. Sin paginación: el selector debe ofrecerlos todos.
+ */
+export async function opcionesComponentes(u: UsuarioActual, estacionId: string) {
+  return conContexto(ctx(u), (tx) =>
+    tx.componente.findMany({
+      where: { asignaciones: { none: { retiradoEn: null, estacionId } } },
+      orderBy: [{ tipo: "asc" }, { codigoPatrimonial: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        tipo: true,
+        codigoPatrimonial: true,
+        asignaciones: { where: { retiradoEn: null }, select: { estacion: { select: { codigo: true } } } },
+      },
+    }),
+  );
 }
 
 export async function opcionesEstaciones(u: UsuarioActual) {

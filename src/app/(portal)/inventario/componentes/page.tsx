@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft, Search } from "lucide-react";
@@ -48,8 +47,12 @@ export default async function PaginaComponentes({
       : "TODOS"
   ) as EstadoComponente | "TODOS";
 
+  // Solo un UUID válido: otro valor haría fallar la consulta en PostgreSQL (error 500).
   const estacionId =
-    typeof sp.estacionId === "string" ? sp.estacionId : "";
+    typeof sp.estacionId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sp.estacionId)
+      ? sp.estacionId
+      : "";
 
   const sinAsignar = sp.sinAsignar === "1";
 

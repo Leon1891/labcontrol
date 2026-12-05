@@ -119,7 +119,6 @@ export async function guardarEstacion(
 ): Promise<EstadoFormulario> {
   const u = await exigirAdmin();
 
-  // Se conserva la validación y el procesamiento del formulario.
   const valores = valoresDe(form);
   const v = estacionSchema.safeParse(Object.fromEntries(form));
 
@@ -424,10 +423,7 @@ export async function editarComponente(
     };
   }
 
-  // CAMBIO: actualiza la lista específica de componentes.
-  revalidatePath("/inventario/componentes");
-
-  // Conserva la actualización de las demás páginas del inventario.
+  // "layout" revalida /inventario y todas sus subpáginas, incluida la lista de componentes.
   revalidatePath("/inventario", "layout");
 
   return {
