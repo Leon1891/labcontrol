@@ -367,6 +367,43 @@ async function main() {
   await app.query("UPDATE ubicaciones_estaciones SET hasta = now() WHERE estacion_id = $1 AND hasta IS NULL", [suelta]);
   cod = await intentar(app, () => app.query("INSERT INTO ubicaciones_estaciones (id, estacion_id, posicion_id, movimiento) VALUES (gen_random_uuid(), $1, $2, 'TRASLADO')", [suelta, vacia]));
   registrar("No se mueve una computadora con una sesión de uso abierta (trigger)", cod === "23514" || cod === "P0001", `código=${cod}`);
+  // Integridad del historial: el uso conserva posición, responsable e inicio.
+  await ctx(app, estudianteMapa);
+  cod = await intentar(app, () => app.query("UPDATE sesiones_uso SET posicion_id = NULL WHERE usuario_id = $1 AND fin_en IS NULL", [estudianteMapa]));
+  registrar("La posición registrada en un uso no se puede alterar (trigger)", cod === "23514", `código=${cod}`);
+  cod = await intentar(app, () => app.query("UPDATE sesiones_uso SET inicio_en = now() - interval '1 hour' WHERE usuario_id = $1 AND fin_en IS NULL", [estudianteMapa]));
+  registrar("La hora de inicio de un uso no se puede alterar (trigger)", cod === "23514", `código=${cod}`);
+  r = await app.query("UPDATE sesiones_uso SET fin_en = now(), cerrada_por = 'USUARIO', observaciones = 'Teclado lento' WHERE usuario_id = $1 AND fin_en IS NULL", [estudianteMapa]);
+  registrar("El estudiante libera su computadora con observaciones", r.rowCount === 1, `filas afectadas=${r.rowCount}`);
+  cod = await intentar(app, () => app.query("UPDATE sesiones_uso SET fin_en = now() + interval '1 hour' WHERE usuario_id = $1", [estudianteMapa]));
+  registrar("Un uso cerrado no cambia su hora de fin (trigger)", cod === "23514", `código=${cod}`);
+  await app.query("ROLLBACK");
+
+  // 18. Incidencias: el personal las atiende y resuelve; los estudiantes solo reportan
+  await app.query("BEGIN");
+  await ctx(app, admin);
+  const alumnoInc = (await app.query(
+    "INSERT INTO usuarios (id, correo, nombre, rol) VALUES (gen_random_uuid(), 'alumno.incidencia@unah.hn', 'Alumno Incidencia', 'ESTUDIANTE') RETURNING id",
+  )).rows[0].id as string;
+  const estInc = (await app.query("SELECT id FROM estaciones WHERE NOT es_externa ORDER BY codigo LIMIT 1")).rows[0].id as string;
+  await ctx(app, alumnoInc);
+  const inc = (await app.query("INSERT INTO incidencias (id, estacion_id, reportada_por_id, descripcion) VALUES (gen_random_uuid(), $1, $2, 'No enciende el monitor') RETURNING id", [estInc, alumnoInc])).rows[0].id as string;
+  registrar("El estudiante reporta una falla", Boolean(inc), `id=${inc}`);
+  r = await app.query("UPDATE incidencias SET estado = 'RESUELTA' WHERE id = $1", [inc]);
+  registrar("El estudiante no puede cambiar el estado de una incidencia", r.rowCount === 0, `filas afectadas=${r.rowCount}`);
+  await ctx(app, ing);
+  r = await app.query("UPDATE incidencias SET estado = 'EN_PROCESO' WHERE id = $1", [inc]);
+  registrar("El ingeniero marca la incidencia en proceso", r.rowCount === 1, `filas afectadas=${r.rowCount}`);
+  cod = await intentar(app, () => app.query("INSERT INTO mantenimientos (id, estacion_id, incidencia_id, realizado_por_id, descripcion) VALUES (gen_random_uuid(), $1, $2, $3, 'Atención iniciada')", [estInc, inc, ing]));
+  registrar("El ingeniero registra la atención (mantenimiento)", cod === null, `código=${cod}`);
+  r = await app.query("UPDATE mantenimientos SET fin_en = now() WHERE incidencia_id = $1 AND fin_en IS NULL", [inc]);
+  registrar("El ingeniero cierra la atención abierta", r.rowCount === 1, `filas afectadas=${r.rowCount}`);
+  r = await app.query("UPDATE mantenimientos SET descripcion = 'alterado' WHERE incidencia_id = $1", [inc]);
+  registrar("El ingeniero no altera mantenimientos ya cerrados", r.rowCount === 0, `filas afectadas=${r.rowCount}`);
+  r = await app.query("UPDATE incidencias SET estado = 'RESUELTA', resuelta_en = now(), solucion = 'Cable de video reemplazado' WHERE id = $1", [inc]);
+  registrar("El ingeniero resuelve la incidencia con su solución", r.rowCount === 1, `filas afectadas=${r.rowCount}`);
+  cod = await intentar(app, () => app.query("INSERT INTO mantenimientos (id, estacion_id, realizado_por_id, descripcion) VALUES (gen_random_uuid(), $1, $2, 'Suplantado')", [estInc, admin]));
+  registrar("Nadie registra mantenimientos a nombre de otra persona", cod === "42501", `código=${cod}`);
   await app.query("ROLLBACK");
 
   await app.end();
