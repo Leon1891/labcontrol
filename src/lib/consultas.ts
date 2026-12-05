@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import type {
   EstadoComponente,
   EstadoEstacion,
@@ -211,31 +212,95 @@ export async function actividadReciente(u: UsuarioActual, limite = 8) {
   });
 }
 
-export type FiltroInventario = { q?: string; estado?: EstadoEstacion | "TODOS" };
+export type FiltroInventario = {
+  q?: string;
+  estado?: EstadoEstacion | "TODOS";
+  categoria?: "LABORATORIO" | "PRACTICAS" | "TODAS";
+  /** Solo equipos con componentes pendientes de verificar o completar. */
+  pendientes?: boolean;
+  /** Solo equipos del laboratorio que no están ubicados en el mapa. */
+  sinUbicacion?: boolean;
+};
+
+/** Condición de búsqueda y filtros del inventario (compartida por la pantalla y la exportación). */
+function condicionInventario(f: FiltroInventario): Prisma.EstacionWhereInput {
+  const q = f.q?.trim();
+  const y: Prisma.EstacionWhereInput[] = [];
+  if (f.estado && f.estado !== "TODOS") y.push({ estado: f.estado });
+  if (f.categoria && f.categoria !== "TODAS") y.push({ categoria: f.categoria, esExterna: false });
+  if (f.pendientes) y.push({ asignaciones: { some: { retiradoEn: null, componente: { pendiente: true } } } });
+  if (f.sinUbicacion) y.push({ esExterna: false, estado: { not: "BAJA" }, ubicaciones: { none: { hasta: null } } });
+  if (q) {
+    const n = /^d{1,4}$/.test(q) ? Number(q) : null;
+    const comp = { contains: q, mode: "insensitive" as const };
+    y.push({
+      OR: [
+        { codigo: comp },
+        { codigoPatrimonial: comp },
+        { nombre: comp },
+        ...(n !== null ? [{ numeroCaja: n }] : []),
+        { asignaciones: { some: { retiradoEn: null, componente: { OR: [{ codigoPatrimonial: comp }, { numeroSerie: comp }, { numeroParte: comp }] } } } },
+      ],
+    });
+  }
+  return y.length ? { AND: y } : {};
+}
 
 export async function listarEstaciones(u: UsuarioActual, f: FiltroInventario) {
-  const q = f.q?.trim();
   return conContexto(ctx(u), (tx) =>
     tx.estacion.findMany({
-      where: {
-        ...(f.estado && f.estado !== "TODOS" ? { estado: f.estado } : {}),
-        ...(q
-          ? {
-              OR: [
-                { codigo: { contains: q, mode: "insensitive" } },
-                { codigoPatrimonial: { contains: q, mode: "insensitive" } },
-                { nombre: { contains: q, mode: "insensitive" } },
-                { asignaciones: { some: { retiradoEn: null, componente: { codigoPatrimonial: { contains: q, mode: "insensitive" } } } } },
-              ],
-            }
-          : {}),
-      },
-      orderBy: [{ esExterna: "asc" }, { codigo: "asc" }],
+      where: condicionInventario(f),
+      orderBy: [{ esExterna: "asc" }, { categoria: "asc" }, { numeroCaja: { sort: "asc", nulls: "last" } }, { codigo: "asc" }],
       include: {
-        _count: { select: { asignaciones: { where: { retiradoEn: null } }, incidencias: { where: { estado: { not: "RESUELTA" } } } } },
+        _count: {
+          select: {
+            asignaciones: { where: { retiradoEn: null } },
+            incidencias: { where: { estado: { not: "RESUELTA" } } },
+          },
+        },
+        asignaciones: { where: { retiradoEn: null, componente: { pendiente: true } }, select: { id: true } },
+        ubicaciones: { where: { hasta: null }, select: { posicion: { select: { codigo: true } } } },
         capturas: { orderBy: { capturadaEn: "desc" }, take: 1, select: { capturadaEn: true, procesador: true, ramTotalBytes: true } },
         sesionesUso: { where: { finEn: null }, select: { id: true } },
       },
+    }),
+  );
+}
+
+/** Inventario completo para exportar: un renglón por componente vigente (o uno por equipo sin componentes). */
+export async function inventarioParaExportar(u: UsuarioActual, f: FiltroInventario) {
+  return conContexto(ctx(u), (tx) =>
+    tx.estacion.findMany({
+      where: condicionInventario(f),
+      orderBy: [{ esExterna: "asc" }, { categoria: "asc" }, { numeroCaja: { sort: "asc", nulls: "last" } }, { codigo: "asc" }],
+      select: {
+        codigo: true,
+        nombre: true,
+        categoria: true,
+        numeroCaja: true,
+        codigoPatrimonial: true,
+        estado: true,
+        esExterna: true,
+        esSintetica: true,
+        notas: true,
+        ubicaciones: { where: { hasta: null }, select: { posicion: { select: { codigo: true, area: { select: { nombre: true } } } } } },
+        asignaciones: {
+          where: { retiradoEn: null },
+          orderBy: { componente: { tipo: "asc" } },
+          select: { componente: { select: { tipo: true, descripcion: true, codigoPatrimonial: true, numeroSerie: true, numeroParte: true, estado: true, pendiente: true, notaPendiente: true } } },
+        },
+      },
+    }),
+  );
+}
+
+/** Mobiliario (sillas, mesas) del laboratorio. */
+export async function listarMobiliario(u: UsuarioActual, q?: string) {
+  const t = q?.trim();
+  return conContexto(ctx(u), (tx) =>
+    tx.mobiliario.findMany({
+      where: t ? { OR: [{ codigoPatrimonial: { contains: t, mode: "insensitive" } }, { notas: { contains: t, mode: "insensitive" } }] } : {},
+      orderBy: [{ tipo: "asc" }, { numeroOriginal: { sort: "asc", nulls: "last" } }, { codigoPatrimonial: "asc" }],
     }),
   );
 }
@@ -248,7 +313,11 @@ export async function fichaEstacion(u: UsuarioActual, codigo: string) {
         laboratorio: { select: { nombre: true } },
         asignaciones: { orderBy: { asignadoEn: "desc" }, include: { componente: true } },
         capturas: { orderBy: { capturadaEn: "desc" }, take: 10 },
-        incidencias: { orderBy: { creadaEn: "desc" }, take: 10 },
+        incidencias: {
+          orderBy: { creadaEn: "desc" },
+          take: 10,
+          include: { componente: { select: { tipo: true, descripcion: true, codigoPatrimonial: true, numeroSerie: true } } },
+        },
         mantenimientos: { orderBy: { inicioEn: "desc" }, take: 10 },
         sesionesUso: { where: { finEn: null }, select: { id: true } },
         ubicaciones: {

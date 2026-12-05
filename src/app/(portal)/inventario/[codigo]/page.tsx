@@ -9,9 +9,11 @@ import { ESTADO_ADMIN, estadoVisual, TIPO_COMPONENTE } from "@/lib/estado";
 import { capacidad, enmascarar, fecha, fechaHora, texto } from "@/lib/formato";
 import { env } from "@/lib/env";
 import { retirarComponente } from "@/app/acciones/inventario";
-import { resolverIncidencia } from "@/app/acciones/laboratorio";
+import { atenderIncidencia, resolverIncidencia } from "@/app/acciones/laboratorio";
 import { ChipEstado, Dato, Insignia, Vacio } from "@/components/ui";
-import { FormAsignar, PanelCaptura } from "./paneles";
+import { FormAsignar, FormFalla, PanelCaptura } from "./paneles";
+
+const ESTADO_INCIDENCIA = { ABIERTA: "Abierta", EN_PROCESO: "En proceso", RESUELTA: "Resuelta" } as const;
 
 const MOVIMIENTO = { ASIGNACION: "Asignación", TRASLADO: "Traslado", INTERCAMBIO: "Intercambio", RETIRO: "Retiro" } as const;
 
@@ -173,6 +175,19 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
             </section>
           )}
 
+          {!e.esExterna && (
+            <section className="tarjeta p-5" aria-labelledby="t-falla">
+              <h2 id="t-falla" className="mb-3 text-[15px] font-semibold">Reportar falla</h2>
+              <FormFalla
+                estacionId={e.id}
+                componentes={activas.map((a) => ({
+                  id: a.componente.id,
+                  texto: `${a.componente.descripcion ?? TIPO_COMPONENTE[a.componente.tipo]}${a.componente.codigoPatrimonial || a.componente.numeroSerie ? ` · ${a.componente.codigoPatrimonial ?? a.componente.numeroSerie}` : ""}`,
+                }))}
+              />
+            </section>
+          )}
+
           <section className="tarjeta p-5" aria-labelledby="t-hist">
             <h2 id="t-hist" className="mb-3 text-[15px] font-semibold">Historial técnico</h2>
             <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-sutil">Ubicaciones en el mapa</h3>
@@ -209,14 +224,32 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
               <ul className="mb-4 grid gap-2.5">
                 {e.incidencias.map((i) => (
                   <li key={i.id} className="rounded-lg bg-niebla/60 p-2.5 text-xs">
-                    <p className="font-medium text-tinta">{i.descripcion}</p>
-                    <p className="text-sutil">{fechaHora(i.creadaEn)} · {nombre(i.reportadaPorId)} · {i.estado === "RESUELTA" ? "Resuelta" : "Abierta"}</p>
-                    {esAdmin && i.estado !== "RESUELTA" && (
-                      <form action={resolverIncidencia} className="mt-2 flex gap-1.5">
-                        <input type="hidden" name="incidenciaId" value={i.id} />
-                        <input name="detalle" required minLength={3} className="campo px-2.5 py-1.5 text-xs" placeholder="Reparación realizada" aria-label="Reparación realizada" />
-                        <button className="boton-secundario shrink-0 px-2.5 py-1.5 text-xs">Resolver</button>
-                      </form>
+                    <p className="flex flex-wrap items-center gap-1.5 font-medium text-tinta">
+                      {i.descripcion}
+                      <Insignia tono={i.estado === "RESUELTA" ? "auto" : "aviso"}>{ESTADO_INCIDENCIA[i.estado]}</Insignia>
+                    </p>
+                    {i.componente && (
+                      <p className="text-tenue">
+                        Componente: {i.componente.descripcion ?? TIPO_COMPONENTE[i.componente.tipo]}
+                        {i.componente.codigoPatrimonial || i.componente.numeroSerie ? ` · ${i.componente.codigoPatrimonial ?? i.componente.numeroSerie}` : ""}
+                      </p>
+                    )}
+                    <p className="text-sutil">{fechaHora(i.creadaEn)} · {nombre(i.reportadaPorId)}{i.resueltaEn ? ` · resuelta ${fechaHora(i.resueltaEn)}` : ""}</p>
+                    {i.solucion && <p className="mt-1 text-tinta"><span className="font-medium">Solución:</span> {i.solucion}</p>}
+                    {i.estado !== "RESUELTA" && (
+                      <div className="mt-2 grid gap-1.5">
+                        {i.estado === "ABIERTA" && (
+                          <form action={atenderIncidencia}>
+                            <input type="hidden" name="incidenciaId" value={i.id} />
+                            <button className="boton-fantasma px-2 py-1 text-xs">Marcar en proceso</button>
+                          </form>
+                        )}
+                        <form action={resolverIncidencia} className="flex gap-1.5">
+                          <input type="hidden" name="incidenciaId" value={i.id} />
+                          <input name="detalle" required minLength={3} maxLength={1000} className="campo px-2.5 py-1.5 text-xs" placeholder="Solución aplicada" aria-label="Solución aplicada" />
+                          <button className="boton-secundario shrink-0 px-2.5 py-1.5 text-xs">Resolver</button>
+                        </form>
+                      </div>
                     )}
                   </li>
                 ))}
