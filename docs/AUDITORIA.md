@@ -189,7 +189,7 @@ Mismo criterio y pesos que la evaluación anterior (funcionalidad **comprobada**
 | 3 | Mapa visual del laboratorio | 6 | 70 % | 92 % | Posiciones en BD, editor, persistencia, concurrencia. Falta la distribución física real |
 | 4 | Gestión de estaciones | 5 | 85 % | 92 % | Inventario real importado, categorías, ubicación vigente |
 | 5 | Inventario de componentes | 5 | 65 % | 85 % | Edición/filtros (C1), pendientes, serie y número de parte, CSV. Faltan códigos de monitores |
-| 6 | Base de datos | 8 | 85 % | 95 % | 20 tablas, 13 migraciones, triggers e índices parciales |
+| 6 | Base de datos | 8 | 85 % | 95 % | 19 tablas, 13 migraciones, triggers e índices parciales |
 | 7 | Importación desde Excel | 7 | 0 % | 85 % | Importador idempotente aplicado al Excel real; sin pantalla web de carga |
 | 8 | Autenticación | 6 | 85 % | 90 % | Docentes y estudiantes (C2); SMTP real pendiente |
 | 9 | Roles y permisos | 5 | 55 % | 85 % | ESTUDIANTE, matriz por rol, RLS 85/85 |
