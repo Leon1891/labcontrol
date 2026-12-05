@@ -26,7 +26,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:validate": "prisma validate",
-    "inventario:importar": "tsx scripts/importar-inventario.ts"
+    "inventario:importar": "tsx scripts/importar-inventario.ts",
+    "test:escenarios": "tsx scripts/probar-escenarios.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
