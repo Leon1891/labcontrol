@@ -223,7 +223,10 @@ async function main() {
   const alumno = (await app.query(
     "INSERT INTO usuarios (id, correo, nombre, rol) VALUES (gen_random_uuid(), 'alumno.uso@unah.hn', 'Alumno Uso', 'ESTUDIANTE') RETURNING id",
   )).rows[0].id as string;
-  const libres = (await app.query("SELECT id FROM estaciones WHERE NOT es_externa ORDER BY codigo LIMIT 3")).rows.map((x) => x.id as string);
+  // Solo las computadoras ubicadas en el mapa admiten sesiones de uso (trigger completar_inicio_uso).
+  const libres = (await app.query(
+    "SELECT e.id FROM estaciones e JOIN ubicaciones_estaciones u ON u.estacion_id = e.id AND u.hasta IS NULL JOIN posiciones p ON p.id = u.posicion_id JOIN areas a ON a.id = p.area_id WHERE NOT e.es_externa AND a.categoria = 'LABORATORIO' ORDER BY e.codigo LIMIT 3",
+  )).rows.map((x) => x.id as string);
   await ctx(app, alumno);
   await app.query("INSERT INTO sesiones_laboratorio (id, usuario_id) VALUES ('00000000-0000-4000-8000-000000000003', $1)", [alumno]);
   const usoAlumno = (await app.query(
@@ -302,6 +305,68 @@ async function main() {
   registrar("Estudiante no ve entradas de otras personas", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
   r = await app.query("SELECT count(*)::int n FROM sesiones_uso WHERE usuario_id <> $1 AND fin_en IS NOT NULL", [alumnoHist]);
   registrar("Estudiante no ve usos terminados de otras personas", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  await app.query("ROLLBACK");
+
+  // 17. Mapa dinámico: posiciones, ubicaciones e integridad de la distribución
+  await app.query("BEGIN");
+  await ctx(app, admin);
+  const estudianteMapa = (await app.query(
+    "INSERT INTO usuarios (id, correo, nombre, rol) VALUES (gen_random_uuid(), 'alumno.mapa@unah.hn', 'Alumno Mapa', 'ESTUDIANTE') RETURNING id",
+  )).rows[0].id as string;
+  const ubicada = (await app.query(
+    "SELECT u.estacion_id, u.posicion_id FROM ubicaciones_estaciones u JOIN posiciones p ON p.id = u.posicion_id JOIN areas a ON a.id = p.area_id WHERE u.hasta IS NULL AND a.categoria = 'LABORATORIO' LIMIT 2",
+  )).rows as { estacion_id: string; posicion_id: string }[];
+  const vacia = (await app.query(
+    "SELECT p.id FROM posiciones p JOIN areas a ON a.id = p.area_id WHERE a.categoria = 'LABORATORIO' AND p.activa AND NOT EXISTS (SELECT 1 FROM ubicaciones_estaciones u WHERE u.posicion_id = p.id AND u.hasta IS NULL) LIMIT 1",
+  )).rows[0]?.id as string | undefined;
+  const practica = (await app.query("SELECT p.id FROM posiciones p JOIN areas a ON a.id = p.area_id WHERE a.categoria = 'PRACTICAS' LIMIT 1")).rows[0]?.id as string;
+  // Equipo de laboratorio sin ubicación (creado en la transacción, se revierte).
+  const suelta = (await app.query(
+    "INSERT INTO estaciones (id, codigo, nombre, laboratorio_id, actualizado_en) SELECT gen_random_uuid(), 'EST-SIN-UBICAR', 'Sin ubicar', id, now() FROM laboratorios ORDER BY creado_en LIMIT 1 RETURNING id",
+  )).rows[0].id as string;
+
+  cod = await intentar(app, () => app.query("INSERT INTO ubicaciones_estaciones (id, estacion_id, posicion_id, movimiento) VALUES (gen_random_uuid(), $1, $2, 'ASIGNACION')", [suelta, ubicada[0].posicion_id]));
+  registrar("Una posición no admite dos computadoras (índice único parcial)", cod === "23505", `código=${cod}`);
+  cod = await intentar(app, () => app.query("INSERT INTO ubicaciones_estaciones (id, estacion_id, posicion_id, movimiento) VALUES (gen_random_uuid(), $1, $2, 'ASIGNACION')", [ubicada[0].estacion_id, vacia]));
+  registrar("Una computadora no puede estar en dos posiciones (índice único parcial)", cod === "23505", `código=${cod}`);
+  cod = await intentar(app, () => app.query("INSERT INTO ubicaciones_estaciones (id, estacion_id, posicion_id, movimiento) VALUES (gen_random_uuid(), $1, $2, 'ASIGNACION')", [suelta, practica]));
+  registrar("Una computadora del laboratorio no entra al área de prácticas (trigger)", cod === "23514" || cod === "P0001", `código=${cod}`);
+  cod = await intentar(app, () => app.query("INSERT INTO ubicaciones_estaciones (id, estacion_id, posicion_id, movimiento) VALUES (gen_random_uuid(), $1, $2, 'ASIGNACION')", [suelta, vacia]));
+  registrar("El administrador ubica una computadora en una posición vacía", cod === null, `código=${cod}`);
+
+  await ctx(app, ing);
+  r = await app.query("SELECT count(*)::int n FROM posiciones");
+  registrar("El ingeniero consulta las posiciones del plano", r.rows[0].n > 0, `filas=${r.rows[0].n}`);
+  cod = await intentar(app, () => app.query("UPDATE ubicaciones_estaciones SET hasta = now() WHERE hasta IS NULL"));
+  r = await app.query("SELECT count(*)::int n FROM ubicaciones_estaciones WHERE hasta IS NULL");
+  registrar("El ingeniero no puede modificar la distribución", cod === "42501" || r.rows[0].n > 0, `código=${cod} vigentes=${r.rows[0].n}`);
+  cod = await intentar(app, () => app.query("INSERT INTO ubicaciones_estaciones (id, estacion_id, posicion_id, movimiento) VALUES (gen_random_uuid(), $1, $2, 'TRASLADO')", [ubicada[1].estacion_id, vacia]));
+  registrar("El ingeniero no puede crear ubicaciones", cod === "42501", `código=${cod}`);
+  cod = await intentar(app, () => app.query("INSERT INTO importaciones_inventario (id, archivo_nombre, archivo_sha256, resumen, informe) VALUES (gen_random_uuid(), 'x', 'x', '{}', '{}')"));
+  registrar("El ingeniero no puede registrar importaciones de inventario", cod === "42501", `código=${cod}`);
+
+  await ctx(app, estudianteMapa);
+  r = await app.query("SELECT count(*)::int n FROM posiciones");
+  registrar("El estudiante ve las posiciones del plano (mapa de disponibilidad)", r.rows[0].n > 0, `filas=${r.rows[0].n}`);
+  r = await app.query("SELECT count(*)::int n FROM mobiliario");
+  registrar("El estudiante no ve el mobiliario", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  await app.query("INSERT INTO sesiones_laboratorio (id, usuario_id) VALUES ('00000000-0000-4000-8000-000000000017', $1)", [estudianteMapa]);
+  await app.query("SAVEPOINT q");
+  await ctx(app, admin);
+  await app.query("UPDATE ubicaciones_estaciones SET hasta = now() WHERE estacion_id = $1 AND hasta IS NULL", [suelta]);
+  await ctx(app, estudianteMapa);
+  cod = await intentar(app, () => app.query("INSERT INTO sesiones_uso (id, sesion_laboratorio_id, estacion_id, usuario_id) VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000017', $1, $2)", [suelta, estudianteMapa]));
+  registrar("No se inicia uso en una computadora sin ubicación (trigger)", cod === "23514", `código=${cod}`);
+  await app.query("ROLLBACK TO SAVEPOINT q");
+  const uso = (await app.query(
+    "INSERT INTO sesiones_uso (id, sesion_laboratorio_id, estacion_id, usuario_id) VALUES (gen_random_uuid(), '00000000-0000-4000-8000-000000000017', $1, $2) RETURNING posicion_id",
+    [suelta, estudianteMapa],
+  )).rows[0];
+  registrar("El uso guarda la posición de la computadora en ese momento", uso?.posicion_id === vacia, `posición=${uso?.posicion_id}`);
+  await ctx(app, admin);
+  await app.query("UPDATE ubicaciones_estaciones SET hasta = now() WHERE estacion_id = $1 AND hasta IS NULL", [suelta]);
+  cod = await intentar(app, () => app.query("INSERT INTO ubicaciones_estaciones (id, estacion_id, posicion_id, movimiento) VALUES (gen_random_uuid(), $1, $2, 'TRASLADO')", [suelta, vacia]));
+  registrar("No se mueve una computadora con una sesión de uso abierta (trigger)", cod === "23514" || cod === "P0001", `código=${cod}`);
   await app.query("ROLLBACK");
 
   await app.end();
