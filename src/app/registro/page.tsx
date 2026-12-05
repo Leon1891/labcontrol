@@ -27,12 +27,12 @@ export default async function PaginaRegistro({ searchParams }: PageProps<"/regis
 
   let contenido: ReactNode;
   if (u) {
-        const [estaciones, sesion, propios] = await Promise.all([estacionesLaboratorio(u), sesionLaboratorioAbierta(u), misUsos(u)]);
+    const [estaciones, sesion, propios] = await Promise.all([estacionesLaboratorio(u), sesionLaboratorioAbierta(u), misUsos(u)]);
     contenido = (
       <PanelEstudiante
         nombre={u.nombre}
         entradaAbierta={sesion ? hora(sesion.entradaEn) : null}
-        disponibles={estaciones.filter((e) => e.estado === "disponible").map((e) => ({ id: e.id, numero: e.numero }))}
+        disponibles={estaciones.filter((e) => e.estado === "disponible" && e.posicionId && e.categoria === "LABORATORIO").map((e) => ({ id: e.id, numero: e.numero }))}
         enUso={estaciones.filter((e) => e.usoPropioId).map((e) => ({ usoId: e.usoPropioId!, nombre: e.nombre }))}
         actualizado={hora(new Date())}
         historial={propios.map((x) => ({

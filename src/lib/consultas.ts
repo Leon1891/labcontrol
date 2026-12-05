@@ -10,20 +10,39 @@ import { conContexto, type Tx } from "./db";
 import { estadoVisual, type EstadoVisual } from "./estado";
 import { auditar } from "./auditoria";
 import { env } from "./env";
+import { zonaDe } from "./mapa";
 
+/** Computadora tal como la muestra el mapa. La posición se toma de su ubicación vigente. */
 export type EstacionMapa = {
   id: string;
   codigo: string;
   nombre: string;
+  /** Rótulo corto del mapa: número de caja, "PR-01" o el número de la estación de demostración. */
   numero: string;
+  numeroCaja: number | null;
+  codigoPatrimonial: string | null;
+  categoria: "LABORATORIO" | "PRACTICAS";
+  esSintetica: boolean;
+  posicionId: string | null;
+  posicionCodigo: string | null;
   posX: number | null;
   posY: number | null;
   ubicacion: string | null;
   estado: EstadoVisual;
   usoPropioId: string | null;
   ocupadaPor: string | null;
+  enUso: boolean;
   incidenciasAbiertas: number;
+  componentesPendientes: number;
 };
+
+export type PosicionMapa = { id: string; codigo: string; area: string; categoria: "LABORATORIO" | "PRACTICAS"; x: number; y: number };
+
+/** Rótulo corto para el mapa (no inventa números: usa el N° de caja si existe). */
+export function rotuloEquipo(e: { codigo: string; numeroCaja: number | null }): string {
+  if (e.numeroCaja) return String(e.numeroCaja);
+  return e.codigo.replace(/^(EST|CAJA)-/, "");
+}
 
 const ctx = (u: UsuarioActual) => ({ usuarioId: u.id });
 
@@ -71,35 +90,73 @@ export async function cerrarUsosAbandonados(): Promise<number> {
   return cierreEnCurso;
 }
 
-/** Estaciones del laboratorio con su estado derivado (excluye equipos externos). */
+async function leerEquipos(tx: Tx, u: UsuarioActual): Promise<EstacionMapa[]> {
+  const filas = await tx.estacion.findMany({
+    where: { esExterna: false, laboratorioId: { not: null } },
+    orderBy: [{ categoria: "asc" }, { numeroCaja: "asc" }, { codigo: "asc" }],
+    include: {
+      sesionesUso: { where: { finEn: null }, select: { id: true, usuarioId: true } },
+      ubicaciones: { where: { hasta: null }, select: { posicion: { select: { id: true, codigo: true, posX: true, posY: true } } } },
+      asignaciones: { where: { retiradoEn: null, componente: { pendiente: true } }, select: { id: true } },
+      _count: { select: { incidencias: { where: { estado: { not: "RESUELTA" } } } } },
+    },
+  });
+  const mapa = await nombres(tx, filas.map((f) => f.sesionesUso[0]?.usuarioId));
+  return filas.map((e) => {
+    const uso = e.sesionesUso[0];
+    const pos = e.ubicaciones[0]?.posicion ?? null;
+    return {
+      id: e.id,
+      codigo: e.codigo,
+      nombre: e.nombre,
+      numero: rotuloEquipo(e),
+      numeroCaja: e.numeroCaja,
+      codigoPatrimonial: e.codigoPatrimonial,
+      categoria: e.categoria,
+      esSintetica: e.esSintetica,
+      posicionId: pos?.id ?? null,
+      posicionCodigo: pos?.codigo ?? null,
+      posX: pos?.posX ?? null,
+      posY: pos?.posY ?? null,
+      ubicacion: pos ? `Posición ${pos.codigo} · ${zonaDe(pos.posX, pos.posY)}` : null,
+      estado: estadoVisual(e.estado, Boolean(uso), e._count.incidencias),
+      usoPropioId: uso && uso.usuarioId === u.id ? uso.id : null,
+      ocupadaPor: uso ? (mapa.get(uso.usuarioId) ?? null) : null,
+      enUso: Boolean(uso),
+      incidenciasAbiertas: e._count.incidencias,
+      componentesPendientes: e.asignaciones.length,
+    };
+  });
+}
+
+/**
+ * Computadoras y equipos de prácticas del laboratorio con su estado derivado y su posición
+ * vigente (excluye equipos externos). Las que no tienen posición aparecen con posX = null.
+ */
 export async function estacionesLaboratorio(u: UsuarioActual): Promise<EstacionMapa[]> {
   await cerrarUsosAbandonados();
+  return conContexto(ctx(u), (tx) => leerEquipos(tx, u));
+}
+
+/** Plano completo para el mapa y el editor: posiciones, equipos y versión de la distribución. */
+export async function distribucionLaboratorio(u: UsuarioActual) {
+  await cerrarUsosAbandonados();
   return conContexto(ctx(u), async (tx) => {
-    const filas = await tx.estacion.findMany({
-      where: { esExterna: false, laboratorioId: { not: null } },
-      orderBy: { codigo: "asc" },
-      include: {
-        sesionesUso: { where: { finEn: null }, select: { id: true, usuarioId: true } },
-        _count: { select: { incidencias: { where: { estado: { not: "RESUELTA" } } } } },
-      },
-    });
-    const mapa = await nombres(tx, filas.map((f) => f.sesionesUso[0]?.usuarioId));
-    return filas.map((e) => {
-      const uso = e.sesionesUso[0];
-      return {
-        id: e.id,
-        codigo: e.codigo,
-        nombre: e.nombre,
-        numero: e.codigo.replace(/^EST-/, ""),
-        posX: e.posX,
-        posY: e.posY,
-        ubicacion: e.ubicacionMapa,
-        estado: estadoVisual(e.estado, Boolean(uso), e._count.incidencias),
-        usoPropioId: uso && uso.usuarioId === u.id ? uso.id : null,
-        ocupadaPor: uso ? (mapa.get(uso.usuarioId) ?? null) : null,
-        incidenciasAbiertas: e._count.incidencias,
-      };
-    });
+    const lab = await tx.laboratorio.findFirst({ orderBy: { creadoEn: "asc" }, select: { id: true, nombre: true, versionDistribucion: true } });
+    const posiciones = lab
+      ? await tx.posicion.findMany({
+          where: { activa: true, area: { laboratorioId: lab.id } },
+          orderBy: [{ area: { orden: "asc" } }, { orden: "asc" }],
+          select: { id: true, codigo: true, posX: true, posY: true, area: { select: { codigo: true, categoria: true } } },
+        })
+      : [];
+    const equipos = await leerEquipos(tx, u);
+    return {
+      laboratorio: lab?.nombre ?? "Laboratorio",
+      version: lab?.versionDistribucion ?? 0,
+      posiciones: posiciones.map<PosicionMapa>((p) => ({ id: p.id, codigo: p.codigo, area: p.area.codigo, categoria: p.area.categoria, x: p.posX, y: p.posY })),
+      equipos,
+    };
   });
 }
 
@@ -194,9 +251,16 @@ export async function fichaEstacion(u: UsuarioActual, codigo: string) {
         incidencias: { orderBy: { creadaEn: "desc" }, take: 10 },
         mantenimientos: { orderBy: { inicioEn: "desc" }, take: 10 },
         sesionesUso: { where: { finEn: null }, select: { id: true } },
+        ubicaciones: {
+          orderBy: { desde: "desc" },
+          take: 15,
+          select: { id: true, desde: true, hasta: true, movimiento: true, usuarioId: true, motivo: true, posicion: { select: { codigo: true, area: { select: { nombre: true } } } } },
+        },
       },
     });
     if (!e) return null;
+    const vigente = e.ubicaciones.find((x) => x.hasta === null);
+    const ubicacion = vigente ? `Posición ${vigente.posicion.codigo} · ${vigente.posicion.area.nombre}` : null;
     // La auditoría solo es visible para el administrador (RLS devuelve vacío al ingeniero).
     const cambios = await tx.auditoria.findMany({
       where: { entidad: "estacion", entidadId: e.id },
@@ -208,8 +272,9 @@ export async function fichaEstacion(u: UsuarioActual, codigo: string) {
       ...e.incidencias.map((i) => i.reportadaPorId),
       ...e.mantenimientos.map((m) => m.realizadoPorId),
       ...cambios.map((c) => c.usuarioId),
+      ...e.ubicaciones.map((x) => x.usuarioId),
     ]);
-    return { ...e, cambios, nombres: Object.fromEntries(mapa) as Record<string, string> };
+    return { ...e, ubicacion, cambios, nombres: Object.fromEntries(mapa) as Record<string, string> };
   });
 }
 
