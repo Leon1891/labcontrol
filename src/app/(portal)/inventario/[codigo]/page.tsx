@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Cpu, HardDrive, MemoryStick, Monitor, Pencil, ScanLine, Unlink } from "lucide-react";
 import { requerirPersonal } from "@/lib/auth/sesion";
-import { fichaEstacion, listarComponentes } from "@/lib/consultas";
+import { fichaEstacion, opcionesComponentes } from "@/lib/consultas";
 import { capturaSchema, type Captura } from "@/lib/hardware";
 import { ESTADO_ADMIN, estadoVisual, TIPO_COMPONENTE } from "@/lib/estado";
 import { capacidad, enmascarar, fecha, fechaHora, texto } from "@/lib/formato";
@@ -31,7 +31,7 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
   const cap: Captura | null = parsed?.success ? parsed.data : null;
   const activas = e.asignaciones.filter((a) => !a.retiradoEn);
   const opciones = esAdmin
-    ? (await listarComponentes(u)).filter((c) => c.asignaciones[0]?.estacion.codigo !== e.codigo).map((c) => ({
+    ? (await opcionesComponentes(u, e.id)).map((c) => ({
         id: c.id,
         etiqueta: `${TIPO_COMPONENTE[c.tipo]} · ${c.codigoPatrimonial ?? "sin código"}${c.asignaciones[0] ? ` (en ${c.asignaciones[0].estacion.codigo})` : " (sin asignar)"}`,
       }))
