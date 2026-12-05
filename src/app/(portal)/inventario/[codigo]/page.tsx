@@ -3,15 +3,19 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Cpu, HardDrive, MemoryStick, Monitor, Pencil, ScanLine, Unlink } from "lucide-react";
 import { requerirPersonal } from "@/lib/auth/sesion";
-import { fichaEstacion, listarComponentes } from "@/lib/consultas";
+import { fichaEstacion, opcionesComponentes } from "@/lib/consultas";
 import { capturaSchema, type Captura } from "@/lib/hardware";
 import { ESTADO_ADMIN, estadoVisual, TIPO_COMPONENTE } from "@/lib/estado";
 import { capacidad, enmascarar, fecha, fechaHora, texto } from "@/lib/formato";
 import { env } from "@/lib/env";
 import { retirarComponente } from "@/app/acciones/inventario";
-import { resolverIncidencia } from "@/app/acciones/laboratorio";
+import { atenderIncidencia, resolverIncidencia } from "@/app/acciones/laboratorio";
 import { ChipEstado, Dato, Insignia, Vacio } from "@/components/ui";
-import { FormAsignar, PanelCaptura } from "./paneles";
+import { FormAsignar, FormFalla, PanelCaptura } from "./paneles";
+
+const ESTADO_INCIDENCIA = { ABIERTA: "Abierta", EN_PROCESO: "En proceso", RESUELTA: "Resuelta" } as const;
+
+const MOVIMIENTO = { ASIGNACION: "Asignación", TRASLADO: "Traslado", INTERCAMBIO: "Intercambio", RETIRO: "Retiro" } as const;
 
 export async function generateMetadata({ params }: PageProps<"/inventario/[codigo]">): Promise<Metadata> {
   return { title: `Ficha ${decodeURIComponent((await params).codigo).toUpperCase()}` };
@@ -31,7 +35,7 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
   const cap: Captura | null = parsed?.success ? parsed.data : null;
   const activas = e.asignaciones.filter((a) => !a.retiradoEn);
   const opciones = esAdmin
-    ? (await listarComponentes(u)).filter((c) => c.asignaciones[0]?.estacion.codigo !== e.codigo).map((c) => ({
+    ? (await opcionesComponentes(u, e.id)).map((c) => ({
         id: c.id,
         etiqueta: `${TIPO_COMPONENTE[c.tipo]} · ${c.codigoPatrimonial ?? "sin código"}${c.asignaciones[0] ? ` (en ${c.asignaciones[0].estacion.codigo})` : " (sin asignar)"}`,
       }))
@@ -69,7 +73,7 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
               <Dato etiqueta="N.º de serie (fabricante)" valor={enmascarar(e.numeroSerie)} origen="manual" />
               <Dato etiqueta="Número de caja" valor={e.numeroCaja ?? "No registrado"} origen="manual" />
               <Dato etiqueta="Estado administrativo" valor={ESTADO_ADMIN[e.estado]} origen="manual" />
-              <Dato etiqueta="Ubicación" valor={e.ubicacionMapa ?? (e.esExterna ? "Fuera del laboratorio" : "No definida")} origen="manual" />
+              <Dato etiqueta="Ubicación" valor={e.ubicacion ?? (e.esExterna ? "Fuera del laboratorio" : "Sin ubicación asignada")} origen="manual" />
             </dl>
           </section>
 
@@ -134,8 +138,15 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
                 {activas.map((a) => (
                   <li key={a.id} className="flex items-center gap-3 py-2.5">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">{TIPO_COMPONENTE[a.componente.tipo]} {a.componente.esSintetico && <Insignia>Demo</Insignia>}</p>
-                      <p className="truncate text-xs text-tenue">{a.componente.codigoPatrimonial ?? "Sin código patrimonial"} · {[a.componente.marca, a.componente.modelo].filter(Boolean).join(" ") || "Sin datos"} · desde {fecha(a.asignadoEn)}</p>
+                      <p className="text-sm font-medium">
+                        {a.componente.descripcion ?? TIPO_COMPONENTE[a.componente.tipo]} {a.componente.esSintetico && <Insignia>Demo</Insignia>}
+                        {a.componente.pendiente && <Insignia tono="aviso">Pendiente de verificar</Insignia>}
+                      </p>
+                      <p className="truncate text-xs text-tenue">
+                        {[a.componente.codigoPatrimonial, a.componente.numeroSerie && `S/N ${a.componente.numeroSerie}`, a.componente.numeroParte && `P/N ${a.componente.numeroParte}`].filter(Boolean).join(" · ") || "Sin código registrado"}
+                        {" · "}{[a.componente.marca, a.componente.modelo].filter(Boolean).join(" ") || "Sin marca/modelo"} · desde {fecha(a.asignadoEn)}
+                      </p>
+                      {a.componente.pendiente && a.componente.notaPendiente && <p className="text-[11px] text-falla-tinta">{a.componente.notaPendiente}</p>}
                     </div>
                     {esAdmin && (
                       <form action={retirarComponente}>
@@ -164,8 +175,32 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
             </section>
           )}
 
+          {!e.esExterna && (
+            <section className="tarjeta p-5" aria-labelledby="t-falla">
+              <h2 id="t-falla" className="mb-3 text-[15px] font-semibold">Reportar falla</h2>
+              <FormFalla
+                estacionId={e.id}
+                componentes={activas.map((a) => ({
+                  id: a.componente.id,
+                  texto: `${a.componente.descripcion ?? TIPO_COMPONENTE[a.componente.tipo]}${a.componente.codigoPatrimonial || a.componente.numeroSerie ? ` · ${a.componente.codigoPatrimonial ?? a.componente.numeroSerie}` : ""}`,
+                }))}
+              />
+            </section>
+          )}
+
           <section className="tarjeta p-5" aria-labelledby="t-hist">
             <h2 id="t-hist" className="mb-3 text-[15px] font-semibold">Historial técnico</h2>
+            <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-sutil">Ubicaciones en el mapa</h3>
+            {e.ubicaciones.length === 0 ? <p className="mb-4 text-sm text-sutil">Nunca se ha ubicado en el plano.</p> : (
+              <ul className="mb-4 grid gap-1.5">
+                {e.ubicaciones.map((x) => (
+                  <li key={x.id} className="text-xs">
+                    <span className="font-medium text-tinta">Posición {x.posicion.codigo}</span> · {MOVIMIENTO[x.movimiento]}
+                    <span className="block text-sutil">{fechaHora(x.desde)} → {x.hasta ? fechaHora(x.hasta) : "vigente"} · {nombre(x.usuarioId)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-sutil">Capturas</h3>
             {e.capturas.length === 0 ? <p className="mb-4 text-sm text-sutil">Sin capturas.</p> : (
               <ul className="mb-4 grid gap-1.5">
@@ -189,14 +224,32 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
               <ul className="mb-4 grid gap-2.5">
                 {e.incidencias.map((i) => (
                   <li key={i.id} className="rounded-lg bg-niebla/60 p-2.5 text-xs">
-                    <p className="font-medium text-tinta">{i.descripcion}</p>
-                    <p className="text-sutil">{fechaHora(i.creadaEn)} · {nombre(i.reportadaPorId)} · {i.estado === "RESUELTA" ? "Resuelta" : "Abierta"}</p>
-                    {esAdmin && i.estado !== "RESUELTA" && (
-                      <form action={resolverIncidencia} className="mt-2 flex gap-1.5">
-                        <input type="hidden" name="incidenciaId" value={i.id} />
-                        <input name="detalle" required minLength={3} className="campo px-2.5 py-1.5 text-xs" placeholder="Reparación realizada" aria-label="Reparación realizada" />
-                        <button className="boton-secundario shrink-0 px-2.5 py-1.5 text-xs">Resolver</button>
-                      </form>
+                    <p className="flex flex-wrap items-center gap-1.5 font-medium text-tinta">
+                      {i.descripcion}
+                      <Insignia tono={i.estado === "RESUELTA" ? "auto" : "aviso"}>{ESTADO_INCIDENCIA[i.estado]}</Insignia>
+                    </p>
+                    {i.componente && (
+                      <p className="text-tenue">
+                        Componente: {i.componente.descripcion ?? TIPO_COMPONENTE[i.componente.tipo]}
+                        {i.componente.codigoPatrimonial || i.componente.numeroSerie ? ` · ${i.componente.codigoPatrimonial ?? i.componente.numeroSerie}` : ""}
+                      </p>
+                    )}
+                    <p className="text-sutil">{fechaHora(i.creadaEn)} · {nombre(i.reportadaPorId)}{i.resueltaEn ? ` · resuelta ${fechaHora(i.resueltaEn)}` : ""}</p>
+                    {i.solucion && <p className="mt-1 text-tinta"><span className="font-medium">Solución:</span> {i.solucion}</p>}
+                    {i.estado !== "RESUELTA" && (
+                      <div className="mt-2 grid gap-1.5">
+                        {i.estado === "ABIERTA" && (
+                          <form action={atenderIncidencia}>
+                            <input type="hidden" name="incidenciaId" value={i.id} />
+                            <button className="boton-fantasma px-2 py-1 text-xs">Marcar en proceso</button>
+                          </form>
+                        )}
+                        <form action={resolverIncidencia} className="flex gap-1.5">
+                          <input type="hidden" name="incidenciaId" value={i.id} />
+                          <input name="detalle" required minLength={3} maxLength={1000} className="campo px-2.5 py-1.5 text-xs" placeholder="Solución aplicada" aria-label="Solución aplicada" />
+                          <button className="boton-secundario shrink-0 px-2.5 py-1.5 text-xs">Resolver</button>
+                        </form>
+                      </div>
                     )}
                   </li>
                 ))}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { LogoUnah, Monograma } from "@/components/marca";
+import { LogoCarrera, LogoUnah } from "@/components/marca";
 import { requerirAdmin } from "@/lib/auth/sesion";
 import { env } from "@/lib/env";
 
@@ -18,7 +18,7 @@ export default async function PaginaQr() {
   const qr = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#142B49", light: "#FFFFFF" } });
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-5 bg-white p-10 text-center">
-      <div className="flex items-center gap-3"><LogoUnah alto={48} /><Monograma tam={44} /></div>
+      <div className="flex items-center gap-3"><LogoUnah alto={48} /><LogoCarrera tam={64} /></div>
       <div>
         <h1 className="text-2xl font-semibold text-institucional">LabControl</h1>
         <p className="text-sm text-tenue">Laboratorio de Ingeniería en Sistemas — UNAH Comayagua</p>

@@ -20,6 +20,23 @@ export function LogoUnah({ alto = 44 }: { alto?: number }) {
   return <Image src={ruta} alt="Universidad Nacional Autónoma de Honduras" height={alto} width={alto * 2} style={{ height: alto, width: "auto" }} priority />;
 }
 
+/**
+ * Logotipo oficial de la carrera de Ingeniería en Sistemas Computacionales (UNAH),
+ * entregado por el propietario del proyecto (public/brand/ingenieria-sistemas-logo.png).
+ */
+export function LogoCarrera({ tam = 44 }: { tam?: number }) {
+  return (
+    <Image
+      src="/brand/ingenieria-sistemas-logo.png"
+      alt="Ingeniería en Sistemas Computacionales — UNAH"
+      width={tam}
+      height={tam}
+      className="shrink-0 rounded-full"
+      priority
+    />
+  );
+}
+
 /** Monograma de LabControl (marca propia del sistema, no institucional). */
 export function Monograma({ tam = 36 }: { tam?: number }) {
   return (
@@ -35,10 +52,10 @@ export function Monograma({ tam = 36 }: { tam?: number }) {
 export function Marca({ compacta = false }: { compacta?: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <Monograma tam={compacta ? 32 : 38} />
+      <LogoCarrera tam={compacta ? 34 : 44} />
       <div className="leading-tight">
         <div className={`${compacta ? "text-[15px]" : "text-base"} font-semibold tracking-tight text-institucional`}>LabControl</div>
-        {!compacta && <div className="text-xs text-tenue">Sistema de Gestión de Laboratorios</div>}
+        {!compacta && <div className="text-xs text-tenue">Ingeniería en Sistemas · UNAH</div>}
       </div>
     </div>
   );

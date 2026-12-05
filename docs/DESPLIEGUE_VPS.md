@@ -96,6 +96,18 @@ npm run build
 
 **Datos de producción:** el seed actual carga datos **sintéticos** de demostración. En producción **no** se ejecuta `db:seed` tal cual: el inventario real se carga con el importador (INV-12). El administrador inicial se crea con un seed mínimo que debe preparar la Colaboradora 1 (por ejemplo `npm run db:seed -- --solo-admin`) o con un comando documentado.
 
+## 4.1 Inventario y plano en producción
+
+1. `npm run db:migrate` aplica también las migraciones del mapa dinámico (áreas, posiciones, triggers).
+2. **No** ejecutar el seed de demostración en producción (crea estaciones sintéticas EST-…).
+3. Copiar el Excel institucional al servidor por un canal privado (`scp`) a `/opt/labcontrol/datos-privados/` (permisos 600) y ejecutar primero la vista previa y luego `--aplicar`:
+   ```bash
+   npm run inventario:importar -- datos-privados/Inventario.xlsx
+   npm run inventario:importar -- datos-privados/Inventario.xlsx --aplicar
+   ```
+4. Ubicar los equipos en el plano desde «Editar distribución» tras la verificación física.
+5. Borrar la copia del Excel del servidor si no se necesita (el informe queda en `datos-privados/informes/`).
+
 ## 5. Ejecución persistente (systemd)
 
 `/etc/systemd/system/labcontrol.service`:

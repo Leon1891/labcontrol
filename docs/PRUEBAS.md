@@ -1,5 +1,34 @@
 # Pruebas ejecutadas
 
+## Finalización integral — 5 de diciembre de 2026
+
+Ejecuciones reales en la computadora de desarrollo. Las pruebas que modifican datos corren sobre la base **aislada** `labcontrol_pruebas` (mismas migraciones, roles reales); la base de desarrollo solo recibió la importación del inventario (tras un respaldo) y pruebas manuales que se revirtieron.
+
+| Suite | Comando | Resultado |
+| --- | --- | --- |
+| Tipos | `npm run typecheck` | 0 errores |
+| Linter | `npm run lint` | 0 problemas |
+| Unitarias | `npm test` | **92/92** (10 archivos; incluye importador con libro sintético y `calcularMovimientos`) |
+| Flujo HTTP | `npm run test:flujo` (servidor en marcha) | **39/39** |
+| RLS y triggers | `npm run test:rls` | **85/85** (mapa, prácticas, uso inmutable, incidencias por rol) |
+| Concurrencia | `npm run test:concurrencia` | **12/12** (dos administradores a la vez, misma posición, uso durante un traslado) |
+| Escenarios de aceptación | `npm run test:escenarios [-- libro.xlsx]` | **19/19 automáticos + 1 manual** (teléfono), con el inventario real y con un libro sintético |
+| Compilación | `npm run build` | Correcta (22 rutas) |
+
+### Escenarios (`scripts/probar-escenarios.ts`)
+
+1 importar · 2 reimportar sin duplicar · 3 ficha con todos los componentes · 4 equipo sin ubicación · 5 asignar · 6 trasladar · 7 intercambiar · 8 guardar (versión + auditoría) · 9 persistencia al recargar · 10 historial · 11 no autorizados · 12 duplicados · 13 pendientes · 14 ingreso y uso (posición y responsable) · 15 finalizar · 16 incidente completo · 17 prácticas (zona separada) · 18 sillas · 19 código de monitor que la reimportación no revierte · 20 teléfono (manual, 375×812: mapa, editor con barra inferior, inventario).
+
+### Verificación manual en el navegador
+
+- Editor: intercambio tocando, arrastre con mouse, deshacer, retirar, rechazo de zona de prácticas, guardado y auditoría; conflicto de versión (otro administrador guardó antes) con «Recargar».
+- Teléfono (375×812): selección por toque, intercambio, barra inferior con Guardar/Deshacer/errores.
+- Ficha: categoría bloqueada si el equipo está ubicado; historial de ubicaciones.
+
+---
+
+## Avance 1 — 30 de noviembre de 2026
+
 Fecha: 30 de noviembre de 2026 (hora de Honduras). Equipo: computadora de desarrollo descrita en [ENTORNO.md](ENTORNO.md). Todos los resultados provienen de ejecuciones reales; las salidas completas están en `Evidencias/` de la entrega.
 
 ## Resumen

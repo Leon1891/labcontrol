@@ -13,16 +13,19 @@ export async function GET(req: NextRequest) {
   const f = leerFiltroUso(Object.fromEntries(req.nextUrl.searchParams));
   const { filas } = await consultarUsos(u, f, null);
   const csv = generarCsv(
-    ["estacion", "persona", "rol", "inicio", "fin", "duracion_min", "cierre", "motivo_cierre"],
+    ["estacion", "posicion", "persona", "rol", "docente_responsable", "inicio", "fin", "duracion_min", "cierre", "motivo_cierre", "observaciones"],
     filas.map((x) => [
       x.estacion,
+      x.posicion ?? "",
       x.persona,
       x.rol ? ETIQUETA_ROL[x.rol] : "",
+      x.responsable ?? "",
       fechaHora(x.inicioEn),
       x.finEn ? fechaHora(x.finEn) : "En uso",
       x.finEn ? minutosEntre(x.inicioEn, x.finEn) : "",
       x.cerradaPor ? ETIQUETA_CIERRE[x.cerradaPor] : "",
       x.motivoCierre ?? "",
+      x.observaciones ?? "",
     ]),
   );
   return new NextResponse(csv, {

@@ -30,13 +30,24 @@ const PANTALLAS: Pantalla[] = [
   { archivo: "03_mapa_interactivo.png", ruta: "/laboratorio" },
   { archivo: "03b_mapa_interactivo_movil.png", ruta: "/laboratorio", movil: true },
   { archivo: "04_inventario.png", ruta: "/inventario" },
-  { archivo: "04b_busqueda_por_codigo.png", ruta: "/inventario?q=EST-40" },
+  { archivo: "04b_busqueda_por_codigo.png", ruta: "/inventario?q=21" },
   { archivo: "05_registro_de_equipos.png", ruta: "/inventario/nueva" },
   { archivo: "06_registro_de_componentes.png", ruta: "/inventario/componentes?q=DEMO-CAB" },
   { archivo: "08_ficha_tecnica_captura_automatica.png", ruta: "/inventario/EXT-PRUEBA-01" },
   { archivo: "09_ficha_tecnica_equipo_registrado.png", ruta: "/inventario/EST-40" },
   { archivo: "10_historial.png", ruta: "/historial?ver=uso" },
   { archivo: "11_administracion.png", ruta: "/administracion" },
+  // Mapa dinámico, inventario real, prácticas, mobiliario y uso
+  { archivo: "12_editar_distribucion.png", ruta: "/laboratorio?editar=1" },
+  { archivo: "12b_editar_distribucion_movil.png", ruta: "/laboratorio?editar=1", movil: true },
+  { archivo: "13_inventario_laboratorio.png", ruta: "/inventario?categoria=LABORATORIO" },
+  { archivo: "13b_inventario_pendientes.png", ruta: "/inventario?pendientes=1" },
+  { archivo: "13c_inventario_movil.png", ruta: "/inventario?categoria=LABORATORIO", movil: true },
+  { archivo: "14_ficha_caja_importada.png", ruta: "/inventario/CAJA-21" },
+  { archivo: "15_equipos_de_practicas.png", ruta: "/inventario?categoria=PRACTICAS" },
+  { archivo: "16_mobiliario_sillas.png", ruta: "/inventario/mobiliario" },
+  { archivo: "17_reportes_de_uso.png", ruta: "/reportes/uso" },
+  { archivo: "18_qr_estudiantes.png", ruta: "/qr/pantalla" },
 ];
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));

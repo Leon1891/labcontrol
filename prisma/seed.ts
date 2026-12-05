@@ -8,7 +8,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Prisma } from "../src/generated/prisma/client";
 import type { TipoComponente } from "../src/generated/prisma/enums";
-import { posicionesProvisionales } from "../src/lib/mapa";
+import { AREAS_PLANO, posicionesPlano } from "../src/lib/mapa";
 import { esCorreoDocente, normalizarCorreo } from "../src/lib/correo";
 
 const url = process.env.MIGRATION_DATABASE_URL;
@@ -49,24 +49,52 @@ async function main() {
         create: { codigo: "LAB-IS-01", nombre: "Laboratorio de Ingeniería en Sistemas", ubicacion: "UNAH Comayagua" },
       });
 
-      for (const p of posicionesProvisionales()) {
-        const codigo = `EST-${p.numero}`;
+      // Plano: áreas y posiciones físicas (independientes de las computadoras).
+      const areas = new Map<string, string>();
+      for (const a of AREAS_PLANO) {
+        const area = await tx.area.upsert({
+          where: { laboratorioId_codigo: { laboratorioId: lab.id, codigo: a.codigo } },
+          update: {},
+          create: { laboratorioId: lab.id, codigo: a.codigo, nombre: a.nombre, categoria: a.categoria, orden: a.orden },
+        });
+        areas.set(a.codigo, area.id);
+      }
+      const posiciones = new Map<string, string>();
+      for (const p of posicionesPlano()) {
+        const areaId = areas.get(p.area)!;
+        const pos = await tx.posicion.upsert({
+          where: { areaId_codigo: { areaId, codigo: p.codigo } },
+          update: {},
+          create: { areaId, codigo: p.codigo, posX: p.x, posY: p.y, orden: p.orden },
+        });
+        posiciones.set(`${p.area}:${p.codigo}`, pos.id);
+      }
+
+      // Estaciones de DEMOSTRACIÓN EST-21…EST-39, colocadas en las posiciones 01–19.
+      for (let i = 0; i < 19; i++) {
+        const numero = 21 + i;
+        const codigo = `EST-${numero}`;
         const est = await tx.estacion.upsert({
           where: { codigo },
           update: {},
           create: {
             codigo,
-            nombre: `Estación ${p.numero}`,
+            nombre: `Estación ${numero}`,
             laboratorioId: lab.id,
-            posX: p.x,
-            posY: p.y,
-            ubicacionMapa: p.ubicacion,
             esSintetica: true,
             notas: "Registro sintético de demostración. Sin código patrimonial ni número de caja confirmados.",
           },
         });
+        const posicionId = posiciones.get(`ESTACIONES:${String(i + 1).padStart(2, "0")}`)!;
+        const yaUbicada = await tx.ubicacionEstacion.findFirst({ where: { estacionId: est.id, hasta: null } });
+        const ocupada = await tx.ubicacionEstacion.findFirst({ where: { posicionId, hasta: null } });
+        if (!yaUbicada && !ocupada) {
+          await tx.ubicacionEstacion.create({
+            data: { estacionId: est.id, posicionId, movimiento: "ASIGNACION", usuarioId: admin.id, motivo: "Distribución de demostración" },
+          });
+        }
         for (const c of COMPONENTES_BASE) {
-          const codigoDemo = `DEMO-${c.sufijo}-${p.numero}`;
+          const codigoDemo = `DEMO-${c.sufijo}-${numero}`;
           const comp = await tx.componente.upsert({
             where: { codigoPatrimonial: codigoDemo },
             update: {},

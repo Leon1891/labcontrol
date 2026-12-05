@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, DoorOpen, FileText, Loader2, LogIn, LogOut, MousePointerClick, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, DoorOpen, FileText, Loader2, LogIn, LogOut, MapPinOff, MousePointerClick, RefreshCw, X } from "lucide-react";
 import { MAPA } from "@/lib/mapa";
 import { ESTADO_VISUAL, type EstadoVisual } from "@/lib/estado";
-import type { EstacionMapa } from "@/lib/consultas";
+import type { EstacionMapa, PosicionMapa } from "@/lib/consultas";
+import { PlanoBase, PosicionVacia } from "./plano";
 import { liberarEstacion, registrarEntrada, registrarSalida, reportarFalla, usarEstaciones, type EstadoAccion } from "@/app/acciones/laboratorio";
 
 const RELLENO: Record<EstadoVisual, { fondo: string; borde: string; texto: string }> = {
@@ -22,9 +23,9 @@ const ETIQUETA_CORTA: Record<EstadoVisual, string> = { disponible: "Libre", ocup
 /** ACC-07: el mapa se actualiza solo mientras la pestaña está visible. */
 const ACTUALIZAR_CADA_MS = 20_000;
 
-type Props = { estaciones: EstacionMapa[]; entradaAbierta: string | null; modoFalla: boolean; actualizado: string };
+type Props = { estaciones: EstacionMapa[]; posiciones: PosicionMapa[]; entradaAbierta: string | null; modoFalla: boolean; actualizado: string };
 
-export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla, actualizado }: Props) {
+export function MapaLaboratorio({ estaciones, posiciones, entradaAbierta, modoFalla, actualizado }: Props) {
   const router = useRouter();
   const [seleccion, setSeleccion] = useState<string[]>([]);
   const [resultado, setResultado] = useState<EstadoAccion | null>(null);
@@ -45,6 +46,15 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla, actuali
   }, [router]);
 
   const porId = useMemo(() => new Map(estaciones.map((e) => [e.id, e])), [estaciones]);
+  const ubicadas = estaciones.filter((e) => e.posX !== null && e.posY !== null);
+  const sinUbicacion = estaciones.filter((e) => e.posX === null);
+  const ocupadas = new Set(ubicadas.map((e) => e.posicionId));
+  const resumen = (cat: EstacionMapa["categoria"]) => {
+    const l = ubicadas.filter((e) => e.categoria === cat);
+    return { total: l.length, libres: l.filter((e) => e.estado === "disponible").length, enUso: l.filter((e) => e.estado === "ocupada").length };
+  };
+  const lab = resumen("LABORATORIO");
+  const pr = resumen("PRACTICAS");
   const seleccionadas = seleccion.map((id) => porId.get(id)).filter((e): e is EstacionMapa => Boolean(e));
   const mias = estaciones.filter((e) => e.usoPropioId);
 
@@ -67,21 +77,15 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla, actuali
   return (
     <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="tarjeta p-3 sm:p-4">
-        <svg viewBox={`0 0 ${MAPA.ancho} ${MAPA.alto}`} className="mx-auto block h-auto w-full max-w-[440px] select-none" role="group" aria-label="Plano del laboratorio en forma de L">
-          <polygon points={MAPA.contorno} fill="#FFFFFF" stroke="#C9D3E0" strokeWidth="3" strokeLinejoin="round" />
-          {/* Área de circulación */}
-          <text x="291" y="390" textAnchor="middle" fontSize="11" letterSpacing="1" fill="#A7B2C1" transform="rotate(-90 291 390)">ÁREA DE CIRCULACIÓN</text>
-          {/* VPS */}
-          <g aria-label="Servidor VPS">
-            <rect x={MAPA.vps.x} y={MAPA.vps.y} width={MAPA.vps.ancho} height={MAPA.vps.alto} rx="8" fill="#142B49" />
-            <text x={MAPA.vps.x + MAPA.vps.ancho / 2} y={MAPA.vps.y + MAPA.vps.alto / 2 + 4} textAnchor="middle" fontSize="12" fontWeight="600" fill="#FFFFFF">VPS</text>
-          </g>
-          {/* Puerta */}
-          <line x1={MAPA.puerta.x1} y1={MAPA.puerta.y} x2={MAPA.puerta.x2} y2={MAPA.puerta.y} stroke="#FFFFFF" strokeWidth="6" />
-          <path d={`M ${MAPA.puerta.x1} ${MAPA.puerta.y} A ${MAPA.puerta.x2 - MAPA.puerta.x1} ${MAPA.puerta.x2 - MAPA.puerta.x1} 0 0 1 ${MAPA.puerta.x2} ${MAPA.puerta.y - (MAPA.puerta.x2 - MAPA.puerta.x1)}`} fill="none" stroke="#D4AF37" strokeWidth="1.5" strokeDasharray="4 3" />
-          <text x={(MAPA.puerta.x1 + MAPA.puerta.x2) / 2} y={MAPA.puerta.y - 8} textAnchor="middle" fontSize="10" fill="#8A97A8">Puerta</text>
-
-          {estaciones.map((e) => {
+        <p className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11.5px] text-tenue" aria-label="Disponibilidad por área">
+          <span><b className="font-semibold text-tinta">Laboratorio:</b> {lab.libres} libres · {lab.enUso} en uso · {lab.total} ubicadas</span>
+          <span><b className="font-semibold text-tinta">Prácticas:</b> {pr.libres} libres · {pr.enUso} en uso · {pr.total} ubicados</span>
+        </p>
+        <PlanoBase etiqueta="Plano del laboratorio en forma de L">
+          {posiciones.filter((p) => !ocupadas.has(p.id)).map((p) => (
+            <PosicionVacia key={p.id} x={p.x} y={p.y} codigo={p.codigo} />
+          ))}
+          {ubicadas.map((e) => {
             if (e.posX === null || e.posY === null) return null;
             const sel = seleccion.includes(e.id);
             const c = RELLENO[e.estado];
@@ -92,7 +96,7 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla, actuali
                 role="button"
                 tabIndex={0}
                 aria-pressed={sel}
-                aria-label={`${e.nombre}, ${ESTADO_VISUAL[e.estado].etiqueta}${e.usoPropioId ? ", en uso por ti" : ""}`}
+                aria-label={`${e.nombre}, posición ${e.posicionCodigo}, ${ESTADO_VISUAL[e.estado].etiqueta}${e.usoPropioId ? ", en uso por ti" : ""}`}
                 onClick={() => alternar(e)}
                 onKeyDown={(ev) => {
                   if (ev.key === "Enter" || ev.key === " ") {
@@ -103,7 +107,7 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla, actuali
                 className="cursor-pointer outline-none [&:focus-visible>rect]:stroke-[#142B49]"
               >
                 <rect x={e.posX} y={e.posY} width={ancho} height={alto} rx="7" fill={sel ? "#E7F0FB" : c.fondo} stroke={sel ? "#3E6DAE" : c.borde} strokeWidth={sel ? 2.5 : 1.5} strokeDasharray={!sel && e.estado === "fuera_servicio" ? "4 3" : undefined} style={{ transition: "all .15s" }} />
-                <text x={e.posX + ancho / 2} y={e.posY + 13.5} textAnchor="middle" fontSize="12" fontWeight="650" fill={sel ? "#142B49" : c.texto}>{e.numero}</text>
+                <text x={e.posX + ancho / 2} y={e.posY + 13.5} textAnchor="middle" fontSize={e.numero.length > 3 ? 10 : 12} fontWeight="650" fill={sel ? "#142B49" : c.texto}>{e.numero}</text>
                 <text x={e.posX + ancho / 2} y={e.posY + 25} textAnchor="middle" fontSize="8.5" fill={sel ? "#142B49" : c.texto}>
                   {sel ? "Elegida" : `${ESTADO_VISUAL[e.estado].simbolo} ${ETIQUETA_CORTA[e.estado]}`}
                 </text>
@@ -111,7 +115,7 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla, actuali
               </g>
             );
           })}
-        </svg>
+        </PlanoBase>
         <ul className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[11.5px] text-tenue" aria-label="Leyenda">
           {(Object.keys(ESTADO_VISUAL) as EstadoVisual[]).map((k) => (
             <li key={k} className="flex items-center gap-1.5"><span aria-hidden className={`size-2.5 rounded ${ESTADO_VISUAL[k].punto}`} />{ESTADO_VISUAL[k].etiqueta}</li>
@@ -119,7 +123,7 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla, actuali
           <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded border-2 border-[#3E6DAE] bg-seleccion-fondo" />Seleccionada</li>
           <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-full bg-dorado" />En uso por ti</li>
         </ul>
-        <p className="mt-2 text-center text-[11px] text-sutil">Distribución provisional: posiciones sujetas a confirmación.</p>
+        <p className="mt-2 text-center text-[11px] text-sutil">Las posiciones vacías se muestran punteadas. La distribución se organiza desde «Editar distribución».</p>
         <p className="mt-1 flex items-center justify-center gap-1.5 text-[11px] text-sutil" role="status">
           <RefreshCw className="size-3" aria-hidden /> Actualizado a las {actualizado} · se actualiza solo cada {ACTUALIZAR_CADA_MS / 1000} s
         </p>
@@ -219,6 +223,23 @@ export function MapaLaboratorio({ estaciones, entradaAbierta, modoFalla, actuali
           )}
         </section>
 
+        {sinUbicacion.length > 0 && (
+          <section className="tarjeta p-5" aria-label="Computadoras sin ubicación asignada">
+            <h2 className="mb-1 flex items-center gap-2 text-[15px] font-semibold"><MapPinOff className="size-4 text-sutil" aria-hidden /> Computadoras sin ubicación asignada</h2>
+            <p className="mb-3 text-xs text-tenue">Están en el inventario, pero aún no tienen un lugar en el plano.</p>
+            <ul className="flex flex-wrap gap-1.5">
+              {sinUbicacion.map((e) => (
+                <li key={e.id}>
+                  <Link href={`/inventario/${encodeURIComponent(e.codigo)}`} className="inline-flex items-center gap-1 rounded-lg border border-borde bg-white px-2 py-1 text-xs font-medium hover:border-institucional">
+                    {e.categoria === "PRACTICAS" ? e.codigo : `Caja ${e.numero}`}
+                    {e.componentesPendientes > 0 && <span className="text-[10px] text-falla-tinta" title="Datos pendientes">•</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <section className="tarjeta p-5">
           <h2 className="mb-3 text-[15px] font-semibold">Computadoras en uso por ti</h2>
           {mias.length === 0 ? (
@@ -246,8 +267,14 @@ function DetalleEstacion({ e }: { e: EstacionMapa }) {
   const v = ESTADO_VISUAL[e.estado];
   return (
     <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-xl bg-niebla px-3 py-3 text-xs">
-      <dt className="text-sutil">Estación</dt>
-      <dd className="font-medium">{e.nombre}</dd>
+      <dt className="text-sutil">Equipo</dt>
+      <dd className="font-medium">{e.nombre}{e.esSintetica && <span className="ml-1 text-[10px] text-sutil">(demostración)</span>}</dd>
+      {e.codigoPatrimonial && (
+        <>
+          <dt className="text-sutil">Código</dt>
+          <dd className="font-mono">{e.codigoPatrimonial}</dd>
+        </>
+      )}
       <dt className="text-sutil">Estado</dt>
       <dd><span className={`rounded-md px-1.5 py-0.5 font-medium ${v.chip}`}>{v.simbolo} {v.etiqueta}</span></dd>
       {e.ubicacion && (
@@ -260,6 +287,12 @@ function DetalleEstacion({ e }: { e: EstacionMapa }) {
       <dd>{e.usoPropioId ? "Ti" : (e.ocupadaPor ?? (e.estado === "ocupada" ? "Otra persona" : "Nadie"))}</dd>
       <dt className="text-sutil">Incidencias</dt>
       <dd>{e.incidenciasAbiertas === 0 ? "Ninguna abierta" : `${e.incidenciasAbiertas} sin resolver`}</dd>
+      {e.componentesPendientes > 0 && (
+        <>
+          <dt className="text-sutil">Pendientes</dt>
+          <dd>{e.componentesPendientes} componente(s) por completar</dd>
+        </>
+      )}
       <dd className="col-span-2 mt-1">
         <Link href={`/inventario/${encodeURIComponent(e.codigo)}`} className="inline-flex items-center gap-1 font-medium text-institucional hover:underline">
           <FileText className="size-3.5" aria-hidden /> Ver ficha técnica

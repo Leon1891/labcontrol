@@ -29,9 +29,8 @@ export default async function PaginaEditarEstacion({ params }: PageProps<"/inven
           fabricante: e.fabricante,
           modelo: e.modelo,
           estado: e.estado,
-          ubicacionMapa: e.ubicacionMapa,
-          posX: e.posX,
-          posY: e.posY,
+          categoria: e.categoria,
+          ubicacion: e.ubicacion,
           notas: e.notas,
           esExterna: e.esExterna,
         }}

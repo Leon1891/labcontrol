@@ -21,7 +21,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
   ]);
   const conteo = (e: EstadoVisual) => estaciones.filter((x) => x.estado === e).length;
   const tarjetas: { etiqueta: string; valor: number; estado?: EstadoVisual }[] = [
-    { etiqueta: "Computadoras", valor: estaciones.length },
+    { etiqueta: "En el mapa", valor: estaciones.length },
     { etiqueta: "Disponibles", valor: conteo("disponible"), estado: "disponible" },
     { etiqueta: "Ocupadas", valor: conteo("ocupada"), estado: "ocupada" },
     { etiqueta: "Con falla", valor: conteo("falla"), estado: "falla" },

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Check, Copy, FileUp, KeyRound, Link2, Loader2 } from "lucide-react";
 import { asignarComponente, generarTokenCaptura, importarCaptura, type EstadoFormulario } from "@/app/acciones/inventario";
+import { reportarFallaFicha, type EstadoAccion } from "@/app/acciones/laboratorio";
 
 function Resultado({ estado }: { estado: EstadoFormulario }) {
   if (!estado.error && !estado.mensaje) return null;
@@ -83,6 +84,31 @@ export function FormAsignar({ estacionId, componentes }: { estacionId: string; c
         {pendiente ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Link2 className="size-4" aria-hidden />} Asociar
       </button>
       <div className="sm:col-span-3"><Resultado estado={estado} /></div>
+    </form>
+  );
+}
+
+/** Reporte de falla desde la ficha técnica, con el componente afectado si se conoce. */
+export function FormFalla({ estacionId, componentes }: { estacionId: string; componentes: { id: string; texto: string }[] }) {
+  const [estado, accion, pendiente] = useActionState<EstadoAccion, FormData>(reportarFallaFicha, {});
+  return (
+    <form action={accion} className="grid gap-2.5">
+      <input type="hidden" name="estacionId" value={estacionId} />
+      <div>
+        <label htmlFor="componenteId" className="etiqueta">Componente afectado</label>
+        <select id="componenteId" name="componenteId" className="campo text-sm" defaultValue="">
+          <option value="">No sé / la computadora en general</option>
+          {componentes.map((c) => <option key={c.id} value={c.id}>{c.texto}</option>)}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="descripcion-falla" className="etiqueta">Descripción</label>
+        <textarea id="descripcion-falla" name="descripcion" required minLength={5} maxLength={1000} rows={2} className="campo resize-none text-sm" placeholder="Qué ocurre (p. ej. no enciende el monitor)" />
+      </div>
+      <button className="boton-secundario justify-self-start" disabled={pendiente}>{pendiente ? "Enviando…" : "Reportar falla"}</button>
+      {(estado.error || estado.mensaje) && (
+        <p role={estado.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-xs ${estado.error ? "bg-ocupada-fondo text-ocupada-tinta" : "bg-disponible-fondo text-disponible-tinta"}`}>{estado.error ?? estado.mensaje}</p>
+      )}
     </form>
   );
 }

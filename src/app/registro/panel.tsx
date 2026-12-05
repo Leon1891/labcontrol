@@ -24,6 +24,7 @@ const ACTUALIZAR_CADA_MS = 20_000;
  */
 export function PanelEstudiante({ nombre, entradaAbierta, disponibles, enUso, actualizado, historial }: Props) {
   const router = useRouter();
+  const [observaciones, setObservaciones] = useState("");
   const [elegida, setElegida] = useState<string | null>(null);
   const [resultado, setResultado] = useState<EstadoAccion | null>(null);
   const [pendiente, iniciar] = useTransition();
@@ -69,7 +70,17 @@ export function PanelEstudiante({ nombre, entradaAbierta, disponibles, enUso, ac
         <section className="tarjeta p-5" aria-label="Tu computadora">
           <h2 className="text-[15px] font-semibold">Tu computadora</h2>
           <p className="mt-2 rounded-xl bg-ocupada-fondo px-3 py-3 text-center text-lg font-semibold text-ocupada-tinta">{usando.nombre}</p>
-          <button className="boton-secundario mt-3 w-full" disabled={pendiente} onClick={() => ejecutar(() => liberarEstacion(usando.usoId))}>
+          <label htmlFor="observaciones" className="etiqueta mt-3">Observaciones (opcional)</label>
+          <textarea
+            id="observaciones"
+            rows={2}
+            maxLength={300}
+            value={observaciones}
+            onChange={(ev) => setObservaciones(ev.target.value)}
+            className="campo resize-none text-sm"
+            placeholder="Ej.: el mouse falla a ratos"
+          />
+          <button className="boton-secundario mt-3 w-full" disabled={pendiente} onClick={() => ejecutar(() => liberarEstacion(usando.usoId, observaciones))}>
             <DoorOpen className="size-4" aria-hidden /> Liberar computadora
           </button>
         </section>

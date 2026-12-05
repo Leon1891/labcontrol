@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { QrCode } from "lucide-react";
-import { LogoUnah, Monograma } from "@/components/marca";
+import { LogoCarrera, LogoUnah } from "@/components/marca";
 import { obtenerUsuario } from "@/lib/auth/sesion";
 import { estacionesLaboratorio, sesionLaboratorioAbierta } from "@/lib/consultas";
 import { env, secretoQr } from "@/lib/env";
@@ -27,12 +27,12 @@ export default async function PaginaRegistro({ searchParams }: PageProps<"/regis
 
   let contenido: ReactNode;
   if (u) {
-        const [estaciones, sesion, propios] = await Promise.all([estacionesLaboratorio(u), sesionLaboratorioAbierta(u), misUsos(u)]);
+    const [estaciones, sesion, propios] = await Promise.all([estacionesLaboratorio(u), sesionLaboratorioAbierta(u), misUsos(u)]);
     contenido = (
       <PanelEstudiante
         nombre={u.nombre}
         entradaAbierta={sesion ? hora(sesion.entradaEn) : null}
-        disponibles={estaciones.filter((e) => e.estado === "disponible").map((e) => ({ id: e.id, numero: e.numero }))}
+        disponibles={estaciones.filter((e) => e.estado === "disponible" && e.posicionId && e.categoria === "LABORATORIO").map((e) => ({ id: e.id, numero: e.numero }))}
         enUso={estaciones.filter((e) => e.usoPropioId).map((e) => ({ usoId: e.usoPropioId!, nombre: e.nombre }))}
         actualizado={hora(new Date())}
         historial={propios.map((x) => ({
@@ -64,7 +64,7 @@ export default async function PaginaRegistro({ searchParams }: PageProps<"/regis
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="mb-4 flex items-center gap-4">
             <LogoUnah alto={44} />
-            <Monograma tam={40} />
+            <LogoCarrera tam={72} />
           </div>
           <h1 className="text-[22px] font-semibold tracking-tight text-institucional">Registro de uso</h1>
           <p className="mt-0.5 text-xs text-sutil">Laboratorio de Ingeniería en Sistemas — UNAH Comayagua</p>

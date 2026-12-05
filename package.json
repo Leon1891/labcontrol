@@ -20,12 +20,14 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "test:rls": "tsx scripts/probar-rls.ts",
-        "test:concurrencia": "tsx scripts/probar-concurrencia.ts",
+    "test:concurrencia": "tsx scripts/probar-concurrencia.ts",
     "test:flujo": "tsx scripts/probar-flujo.ts",
     "captura": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/capturar-hardware.ps1",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:validate": "prisma validate"
+    "db:validate": "prisma validate",
+    "inventario:importar": "tsx scripts/importar-inventario.ts",
+    "test:escenarios": "tsx scripts/probar-escenarios.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

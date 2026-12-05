@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { LogoUnah, Monograma } from "@/components/marca";
+import { LogoCarrera, LogoUnah } from "@/components/marca";
 import { obtenerUsuario } from "@/lib/auth/sesion";
 import { env } from "@/lib/env";
 import { FormularioAcceso } from "./formulario";
@@ -15,7 +15,7 @@ export default async function PaginaAcceso() {
         <div className="mb-8 flex flex-col items-center text-center">
           <div className="mb-5 flex items-center gap-4">
             <LogoUnah alto={52} />
-            <Monograma tam={48} />
+            <LogoCarrera tam={88} />
           </div>
           <h1 className="text-[26px] font-semibold tracking-tight text-institucional">LabControl</h1>
           <p className="mt-1 text-sm text-tenue">Sistema de Gestión de Laboratorios</p>
