@@ -42,8 +42,9 @@ const codigoOpcional = z
   .optional()
   .transform((v) => (v ? v.toUpperCase() : null))
   .refine(
-    (v) => v === null || /^[A-Z0-9][A-Z0-9._/-]*$/.test(v),
-    "Solo letras, números y . _ / -",
+    // Se admiten espacios simples: los códigos institucionales reales los traen (p. ej. «INV. Z - 12345»).
+    (v) => v === null || /^[A-Z0-9](?:[A-Z0-9._/-]| (?! ))*$/.test(v),
+    "Solo letras, números, espacios simples y . _ / -",
   );
 
 const numeroOpcional = z
@@ -55,6 +56,8 @@ const numeroOpcional = z
     (v) => v === null || (Number.isFinite(v) && v >= 0 && v <= 10000),
     "Valor numérico inválido",
   );
+
+class ErrorUbicado extends Error {}
 
 const estacionSchema = z.object({
   id: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
@@ -78,9 +81,8 @@ const estacionSchema = z.object({
   fabricante: opcional(120),
   modelo: opcional(120),
   estado: z.enum(["OPERATIVA", "FALLA", "MANTENIMIENTO", "BAJA"]),
-  ubicacionMapa: opcional(40),
-  posX: numeroOpcional,
-  posY: numeroOpcional,
+  // La posición en el mapa NO se edita aquí: se gestiona en «Editar distribución» (con historial).
+  categoria: z.enum(["LABORATORIO", "PRACTICAS"]).default("LABORATORIO"),
   notas: opcional(1000),
   esExterna: z.string().optional().transform((v) => v === "on"),
 });
@@ -139,7 +141,13 @@ export async function guardarEstacion(
       if (id) {
         const antes = await tx.estacion.findUniqueOrThrow({
           where: { id },
+          include: { ubicaciones: { where: { hasta: null }, select: { id: true } } },
         });
+        // Un equipo ubicado no puede cambiar de categoría ni pasar a externo: primero se
+        // retira del mapa (así nunca queda un equipo de prácticas en una estación, ni al revés).
+        if (antes.ubicaciones.length > 0 && (antes.categoria !== datos.categoria || esExterna)) {
+          throw new ErrorUbicado();
+        }
 
         const despues = await tx.estacion.update({
           where: { id },
@@ -198,6 +206,13 @@ export async function guardarEstacion(
       return creada.codigo;
     });
   } catch (e) {
+    if (e instanceof ErrorUbicado) {
+      return {
+        error: "El equipo está ubicado en el mapa: retíralo desde «Editar distribución» antes de cambiar su categoría o marcarlo como externo.",
+        errores: { categoria: "Primero retira el equipo del mapa." },
+        valores,
+      };
+    }
     if (esErrorUnico(e)) {
       return {
         error: "Código duplicado.",

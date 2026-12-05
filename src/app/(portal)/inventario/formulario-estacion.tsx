@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { Loader2, Save } from "lucide-react";
 import { guardarEstacion, type EstadoFormulario } from "@/app/acciones/inventario";
@@ -14,9 +15,8 @@ export type DatosEstacion = {
   fabricante: string | null;
   modelo: string | null;
   estado: string;
-  ubicacionMapa: string | null;
-  posX: number | null;
-  posY: number | null;
+  categoria: "LABORATORIO" | "PRACTICAS";
+  ubicacion: string | null;
   notas: string | null;
   esExterna: boolean;
 };
@@ -72,14 +72,22 @@ export function FormularioEstacion({ estacion }: { estacion?: DatosEstacion }) {
       </fieldset>
 
       <fieldset className="tarjeta grid gap-4 p-5 sm:grid-cols-3">
-        <legend className="sr-only">Ubicación en el mapa</legend>
+        <legend className="sr-only">Categoría y ubicación</legend>
         <div className="sm:col-span-3">
-          <h2 className="text-[15px] font-semibold">Ubicación en el mapa</h2>
-          <p className="text-xs text-sutil">Coordenadas del plano SVG (0–400 horizontal, 0–600 vertical).</p>
+          <h2 className="text-[15px] font-semibold">Categoría y ubicación</h2>
+          <p className="text-xs text-sutil">
+            La posición en el plano se asigna desde <Link href="/laboratorio?editar=1" className="font-medium text-institucional underline">Editar distribución</Link>, que guarda el historial de movimientos.
+            {estacion && <> Ubicación actual: <b className="font-medium text-tinta">{estacion.ubicacion ?? "sin ubicación asignada"}</b>.</>}
+          </p>
         </div>
-        <Campo nombre="ubicacionMapa" etiqueta="Pared / zona" defaultValue={dv("ubicacionMapa", estacion?.ubicacionMapa)} placeholder="Pared derecha" error={e.ubicacionMapa} />
-        <Campo nombre="posX" etiqueta="Posición X" inputMode="decimal" defaultValue={dv("posX", estacion?.posX)} error={e.posX} />
-        <Campo nombre="posY" etiqueta="Posición Y" inputMode="decimal" defaultValue={dv("posY", estacion?.posY)} error={e.posY} />
+        <div>
+          <label htmlFor="categoria" className="etiqueta">Categoría</label>
+          <select id="categoria" name="categoria" defaultValue={dv("categoria", estacion?.categoria ?? "LABORATORIO")} className="campo" aria-invalid={Boolean(e.categoria)}>
+            <option value="LABORATORIO">Computadora del laboratorio</option>
+            <option value="PRACTICAS">Equipo de prácticas</option>
+          </select>
+          {e.categoria && <p className="mt-1 text-xs text-ocupada-tinta">{e.categoria}</p>}
+        </div>
         <label className="flex items-center gap-2 text-sm sm:col-span-3">
           <input type="checkbox" name="esExterna" defaultChecked={prev ? prev.esExterna === "on" : estacion?.esExterna} className="size-4 accent-institucional" />
           Equipo externo de pruebas (no pertenece al laboratorio)

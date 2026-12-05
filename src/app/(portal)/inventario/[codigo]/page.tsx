@@ -13,6 +13,8 @@ import { resolverIncidencia } from "@/app/acciones/laboratorio";
 import { ChipEstado, Dato, Insignia, Vacio } from "@/components/ui";
 import { FormAsignar, PanelCaptura } from "./paneles";
 
+const MOVIMIENTO = { ASIGNACION: "Asignación", TRASLADO: "Traslado", INTERCAMBIO: "Intercambio", RETIRO: "Retiro" } as const;
+
 export async function generateMetadata({ params }: PageProps<"/inventario/[codigo]">): Promise<Metadata> {
   return { title: `Ficha ${decodeURIComponent((await params).codigo).toUpperCase()}` };
 }
@@ -69,7 +71,7 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
               <Dato etiqueta="N.º de serie (fabricante)" valor={enmascarar(e.numeroSerie)} origen="manual" />
               <Dato etiqueta="Número de caja" valor={e.numeroCaja ?? "No registrado"} origen="manual" />
               <Dato etiqueta="Estado administrativo" valor={ESTADO_ADMIN[e.estado]} origen="manual" />
-              <Dato etiqueta="Ubicación" valor={e.ubicacionMapa ?? (e.esExterna ? "Fuera del laboratorio" : "No definida")} origen="manual" />
+              <Dato etiqueta="Ubicación" valor={e.ubicacion ?? (e.esExterna ? "Fuera del laboratorio" : "Sin ubicación asignada")} origen="manual" />
             </dl>
           </section>
 
@@ -134,8 +136,15 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
                 {activas.map((a) => (
                   <li key={a.id} className="flex items-center gap-3 py-2.5">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">{TIPO_COMPONENTE[a.componente.tipo]} {a.componente.esSintetico && <Insignia>Demo</Insignia>}</p>
-                      <p className="truncate text-xs text-tenue">{a.componente.codigoPatrimonial ?? "Sin código patrimonial"} · {[a.componente.marca, a.componente.modelo].filter(Boolean).join(" ") || "Sin datos"} · desde {fecha(a.asignadoEn)}</p>
+                      <p className="text-sm font-medium">
+                        {a.componente.descripcion ?? TIPO_COMPONENTE[a.componente.tipo]} {a.componente.esSintetico && <Insignia>Demo</Insignia>}
+                        {a.componente.pendiente && <Insignia tono="aviso">Pendiente de verificar</Insignia>}
+                      </p>
+                      <p className="truncate text-xs text-tenue">
+                        {[a.componente.codigoPatrimonial, a.componente.numeroSerie && `S/N ${a.componente.numeroSerie}`, a.componente.numeroParte && `P/N ${a.componente.numeroParte}`].filter(Boolean).join(" · ") || "Sin código registrado"}
+                        {" · "}{[a.componente.marca, a.componente.modelo].filter(Boolean).join(" ") || "Sin marca/modelo"} · desde {fecha(a.asignadoEn)}
+                      </p>
+                      {a.componente.pendiente && a.componente.notaPendiente && <p className="text-[11px] text-falla-tinta">{a.componente.notaPendiente}</p>}
                     </div>
                     {esAdmin && (
                       <form action={retirarComponente}>
@@ -166,6 +175,17 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
 
           <section className="tarjeta p-5" aria-labelledby="t-hist">
             <h2 id="t-hist" className="mb-3 text-[15px] font-semibold">Historial técnico</h2>
+            <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-sutil">Ubicaciones en el mapa</h3>
+            {e.ubicaciones.length === 0 ? <p className="mb-4 text-sm text-sutil">Nunca se ha ubicado en el plano.</p> : (
+              <ul className="mb-4 grid gap-1.5">
+                {e.ubicaciones.map((x) => (
+                  <li key={x.id} className="text-xs">
+                    <span className="font-medium text-tinta">Posición {x.posicion.codigo}</span> · {MOVIMIENTO[x.movimiento]}
+                    <span className="block text-sutil">{fechaHora(x.desde)} → {x.hasta ? fechaHora(x.hasta) : "vigente"} · {nombre(x.usuarioId)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-sutil">Capturas</h3>
             {e.capturas.length === 0 ? <p className="mb-4 text-sm text-sutil">Sin capturas.</p> : (
               <ul className="mb-4 grid gap-1.5">
