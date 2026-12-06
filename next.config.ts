@@ -1,7 +1,26 @@
 import type { NextConfig } from "next";
 
 // Cabeceras de seguridad aplicadas a todas las respuestas.
+  // ACC-11: Content-Security-Policy. Next.js necesita scripts y estilos en línea (sin nonce);
+// en desarrollo, además, eval y WebSocket para la recarga en caliente.
+// El QR es un <svg> en línea (no un script), compatible con esta política.
+const desarrollo = process.env.NODE_ENV !== "production";
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${desarrollo ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self'${desarrollo ? " ws: wss:" : ""}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+// Cabeceras de seguridad aplicadas a todas las respuestas.
 const cabeceras = [
+  { key: "Content-Security-Policy", value: csp },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "same-origin" },

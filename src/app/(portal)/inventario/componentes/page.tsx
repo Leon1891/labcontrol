@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft, Search } from "lucide-react";
-import { requerirUsuario } from "@/lib/auth/sesion";
+import { requerirPersonal } from "@/lib/auth/sesion";
 import { listarComponentes, opcionesEstaciones } from "@/lib/consultas";
 import { TIPO_COMPONENTE } from "@/lib/estado";
 import { Encabezado, Insignia, Vacio } from "@/components/ui";
@@ -29,7 +29,7 @@ const ESTADOS: EstadoComponente[] = [
 export default async function PaginaComponentes({
   searchParams,
 }: PageProps<"/inventario/componentes">) {
-  const u = await requerirUsuario();
+  const u = await requerirPersonal();
   const sp = await searchParams;
 
   const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : "";

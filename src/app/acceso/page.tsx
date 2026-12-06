@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LogoUnah, Monograma } from "@/components/marca";
 import { obtenerUsuario } from "@/lib/auth/sesion";
+import { env } from "@/lib/env";
 import { FormularioAcceso } from "./formulario";
 
 export const metadata: Metadata = { title: "Acceso" };
@@ -21,7 +22,7 @@ export default async function PaginaAcceso() {
           <p className="mt-0.5 text-xs text-sutil">Ingeniería en Sistemas — UNAH Comayagua</p>
         </div>
         <div className="tarjeta p-6 sm:p-7">
-          <FormularioAcceso />
+        <FormularioAcceso dominios={env().DOMINIOS_DOCENTES} />
         </div>
         <p className="mt-6 text-center text-xs leading-relaxed text-sutil">
           Acceso exclusivo para personal docente autorizado por la jefatura de departamento.

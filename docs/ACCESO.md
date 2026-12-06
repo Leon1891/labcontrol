@@ -38,7 +38,7 @@ LabControl **no usa contraseñas**. Se entra con un correo institucional docente
    | `ingeniero.demo@unah.edu.hn` | Ingeniero | Consultar, usar computadoras, registrar entrada y salida, reportar fallas |
 
 2. Pulse **Enviar código**.
-3. Abra el buzón de pruebas <http://localhost:8025>. Verá el correo **“Código de acceso LabControl: ######”**.
+3. Abra el buzón de pruebas <http://localhost:8025>. Verá el correo **“[Desarrollo] Tu código de acceso a LabControl”**; el código de 6 dígitos está dentro del mensaje (no en el asunto, para que no se vea en las notificaciones).
 4. Copie los 6 dígitos, vuelva a LabControl, escríbalos y pulse **Verificar y entrar**.
 
 Reglas del código:
@@ -46,7 +46,7 @@ Reglas del código:
 - Vence en **5 minutos** y sirve **una sola vez**.
 - Admite **5 intentos**; después hay que pedir otro.
 - Solo se puede pedir un código nuevo cada **60 segundos**.
-- Solo se aceptan correos **@unah.edu.hn**. Los correos estudiantiles (@unah.hn) y externos se rechazan.
+- En esta pantalla solo se aceptan correos **@unah.edu.hn** (personal). Los estudiantes (@unah.hn) entran por el QR del laboratorio: vea [ACCESO_ESTUDIANTES.md](ACCESO_ESTUDIANTES.md).
 - Si el correo no está autorizado, el sistema muestra el mismo mensaje pero **no envía** ningún código.
 
 > En desarrollo los correos **no salen a Internet**: se quedan en el buzón local de pruebas. El envío real (Brevo o SMTP institucional) se configurará al instalar el sistema en el laboratorio.
@@ -58,7 +58,8 @@ Reglas del código:
 | **Inicio** | Resumen: computadoras disponibles, ocupadas, con falla y en mantenimiento; actividad reciente |
 | **Laboratorio** | Mapa: registrar entrada, tocar una o varias computadoras y pulsar **Usar**, liberar, registrar salida, reportar fallas |
 | **Inventario** | Buscar por código, filtrar por estado, abrir la ficha técnica, registrar equipos y componentes |
-| **Historial** | Entradas y salidas, uso, fallas, reparaciones y cambios de componentes |
+| **Historial** | Entradas y salidas, uso (con filtros y exportación CSV), fallas, reparaciones y cambios de componentes |
+| **Reportes** | Horas de uso por estación, día, franja horaria y rol; exportación CSV |
 | **Administración** | (Solo administrador) Autorizar correos, cambiar roles, revocar accesos, auditoría y QR |
 
 ### Autorizar a un nuevo docente

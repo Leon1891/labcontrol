@@ -30,7 +30,7 @@ erDiagram
 
 | Tabla | Propósito | Claves e integridad destacadas |
 | --- | --- | --- |
-| `usuarios` | Docentes autorizados | `correo` único; CHECK: minúsculas, sin espacios y dominio exacto `@unah.edu.hn`; `rol` ∈ {ADMINISTRADOR, INGENIERO}; `activo`, `revocado_en` |
+| `usuarios` | Personal autorizado y estudiantes | `correo` único; `rol` ∈ {ADMINISTRADOR, INGENIERO, ESTUDIANTE}; CHECK `usuarios_correo_segun_rol`: minúsculas, sin espacios y dominio exacto según el rol (`@unah.edu.hn` para ADMINISTRADOR e INGENIERO, `@unah.hn` para ESTUDIANTE; sin subdominios); `activo`, `revocado_en` |
 | `sesiones_auth` | Sesiones revocables que respaldan el JWT | FK usuario; `expira_en`, `revocada_en` |
 | `codigos_otp` | OTP como HMAC-SHA256 | FK usuario; CHECK `intentos` 0–5; `expira_en`, `usado_en` |
 | `laboratorios` | Laboratorios | `codigo` único |

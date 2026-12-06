@@ -2,12 +2,12 @@
 
 import { useActionState, useState } from "react";
 import { ArrowLeft, Loader2, Mail, ShieldCheck } from "lucide-react";
-import { esCorreoDocente, MENSAJE_DOMINIO } from "@/lib/correo";
+import { esCorreoDocente, listarDominios, mensajeDominioDocente } from "@/lib/correo";
 import { solicitarCodigo, verificarCodigo, type EstadoAcceso } from "./acciones";
 
 const INICIAL: EstadoAcceso = { paso: "correo" };
 
-export function FormularioAcceso() {
+export function FormularioAcceso({ dominios }: { dominios: string[] }) {
   const [estadoSolicitud, solicitar, enviando] = useActionState(solicitarCodigo, INICIAL);
   const [estadoVerificacion, verificar, verificando] = useActionState(verificarCodigo, INICIAL);
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
@@ -22,9 +22,9 @@ export function FormularioAcceso() {
         action={solicitar}
         onSubmit={(e) => {
           const valor = new FormData(e.currentTarget).get("correo");
-          if (typeof valor !== "string" || !esCorreoDocente(valor)) {
+                    if (typeof valor !== "string" || !esCorreoDocente(valor, dominios)) {
             e.preventDefault();
-            setErrorLocal(MENSAJE_DOMINIO);
+            setErrorLocal(mensajeDominioDocente(dominios));
           } else {
             setErrorLocal(null);
             setVolver(0);
@@ -47,13 +47,13 @@ export function FormularioAcceso() {
             spellCheck={false}
             required
             defaultValue={estadoSolicitud.correo}
-            placeholder="nombre@unah.edu.hn"
+            placeholder={`nombre@${dominios[0]}`}
             className="campo pl-10"
             aria-invalid={Boolean(errorLocal ?? estadoSolicitud.error)}
             aria-describedby="ayuda-correo"
           />
         </div>
-        <p id="ayuda-correo" className="mt-2 text-xs text-sutil">Solo cuentas docentes @unah.edu.hn. Las cuentas estudiantiles @unah.hn no tienen acceso.</p>
+                <p id="ayuda-correo" className="mt-2 text-xs text-sutil">Solo cuentas docentes {listarDominios(dominios)}.</p>
         {(errorLocal ?? estadoSolicitud.error) && (
           <p role="alert" className="mt-3 rounded-lg bg-ocupada-fondo px-3 py-2 text-sm text-ocupada-tinta">{errorLocal ?? estadoSolicitud.error}</p>
         )}

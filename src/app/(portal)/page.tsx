@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AlertTriangle, ArrowRight, Cpu, LogIn, Map, PackagePlus, Wrench } from "lucide-react";
-import { requerirUsuario } from "@/lib/auth/sesion";
+import { requerirPersonal } from "@/lib/auth/sesion";
 import { actividadReciente, estacionesLaboratorio, sesionLaboratorioAbierta } from "@/lib/consultas";
 import { ESTADO_VISUAL, type EstadoVisual } from "@/lib/estado";
 import { relativo } from "@/lib/formato";
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Inicio" };
 const ICONO_ACTIVIDAD = { uso: Cpu, liberada: Cpu, falla: AlertTriangle, captura: Cpu } as const;
 
 export default async function Dashboard({ searchParams }: PageProps<"/">) {
-  const u = await requerirUsuario();
+  const u = await requerirPersonal();
   const [estaciones, actividad, sesion, sp] = await Promise.all([
     estacionesLaboratorio(u),
     actividadReciente(u),
@@ -25,7 +25,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
     { etiqueta: "Disponibles", valor: conteo("disponible"), estado: "disponible" },
     { etiqueta: "Ocupadas", valor: conteo("ocupada"), estado: "ocupada" },
     { etiqueta: "Con falla", valor: conteo("falla"), estado: "falla" },
-    { etiqueta: "Mantenimiento", valor: conteo("mantenimiento"), estado: "mantenimiento" },
+    { etiqueta: "Mantenimiento o baja", valor: conteo("mantenimiento") + conteo("fuera_servicio"), estado: "mantenimiento" },
   ];
   const primerNombre = u.nombre.split(" ")[0];
 

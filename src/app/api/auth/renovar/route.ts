@@ -38,7 +38,8 @@ export async function GET(req: NextRequest) {
     r.cookies.delete(COOKIE_SESION);
     return r;
   }
-  const r = NextResponse.redirect(new URL(siguiente, req.url));
+      // Los estudiantes vuelven a su flujo público (/registro); el personal, al acceso docente.
+    const r = NextResponse.redirect(new URL(siguiente.startsWith("/registro") ? siguiente : "/acceso", req.url));
   r.cookies.set(COOKIE_ACCESO, await firmarToken({ sub: carga.sub, sid: carga.sid, typ: "acceso" }, DURACION_ACCESO_S), opcionesCookie(DURACION_ACCESO_S));
   return r;
 }

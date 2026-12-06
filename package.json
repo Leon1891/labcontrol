@@ -20,6 +20,7 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "test:rls": "tsx scripts/probar-rls.ts",
+        "test:concurrencia": "tsx scripts/probar-concurrencia.ts",
     "test:flujo": "tsx scripts/probar-flujo.ts",
     "captura": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/capturar-hardware.ps1",
     "test": "vitest run",

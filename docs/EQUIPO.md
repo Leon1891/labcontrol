@@ -8,7 +8,7 @@
 | Colaboradora 1 | *Se asigna al entregar el paquete* | Inventario, base de datos, importación de Excel, incidentes, respaldos. Custodia del esquema |
 | Colaboradora 2 | *Se asigna al entregar el paquete* | Autenticación, roles, QR, mapa, control de utilización, historial y reportes de uso |
 
-Cuentas de GitHub con acceso al repositorio: `Dinora965` (escritura, invitación aceptada) y `lizzy2811` (invitación **pendiente** de aceptar). La asignación de cada cuenta a Colaboradora 1 o 2 la decide el propietario. Mientras tanto, los Issues usan las etiquetas `colaboradora-1` y `colaboradora-2`.
+Cuentas de GitHub con acceso al repositorio (verificado el 3 de diciembre de 2026): `Dinora965` y `lizzy2811`, ambas con permiso de **escritura** (*Write*) e invitación aceptada. Ninguna tiene permisos administrativos. La asignación de cada cuenta a Colaboradora 1 o 2 la decide el propietario. Mientras tanto, los Issues usan las etiquetas `colaboradora-1` y `colaboradora-2`.
 
 ## Ramas
 
@@ -48,7 +48,6 @@ Se configuraron como **rulesets** del repositorio (Settings → Rules → Rulese
 
 **Autonomía:** una colaboradora puede fusionar su PR en `develop` con la aprobación de la **otra** colaboradora (o del propietario) y el CI en verde. GitHub no permite aprobar un PR propio, así que la revisión cruzada es obligatoria y no depende del propietario.
 
-> Mientras `lizzy2811` no acepte la invitación, solo `Dinora965` y el propietario pueden aprobar. Los PR de `Dinora965` necesitarán la aprobación del propietario hasta entonces.
 
 ## Normas internas (no las impone GitHub; las cumple el equipo)
 
