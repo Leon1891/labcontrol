@@ -304,6 +304,22 @@ async function main() {
   registrar("Estudiante no ve usos terminados de otras personas", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
   await app.query("ROLLBACK");
 
+    // 17. Revisión del PR #34: el registro pendiente guarda el código con el correo, sin crear la cuenta
+  await app.query("BEGIN");
+  await ctx(app, "", "sistema");
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO codigos_otp (id, correo, codigo_hmac, expira_en) VALUES (gen_random_uuid(), 'nuevo.registro@unah.hn', repeat('a', 64), now() + interval '5 minutes')"));
+  registrar("Un registro pendiente guarda el código sin crear la cuenta", cod === null, `código=${cod}`);
+  r = await app.query("SELECT count(*)::int n FROM usuarios WHERE correo = 'nuevo.registro@unah.hn'");
+  registrar("La cuenta del estudiante no existe antes de verificar", r.rows[0].n === 0, `filas=${r.rows[0].n}`);
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO codigos_otp (id, codigo_hmac, expira_en) VALUES (gen_random_uuid(), repeat('a', 64), now() + interval '5 minutes')"));
+  registrar("Un código sin cuenta ni correo se rechaza (CHECK)", cod === "23514", `código=${cod}`);
+  cod = await intentar(app, () =>
+    app.query("INSERT INTO codigos_otp (id, correo, codigo_hmac, expira_en) VALUES (gen_random_uuid(), 'docente@unah.edu.hn', repeat('a', 64), now() + interval '5 minutes')"));
+  registrar("Un registro pendiente solo acepta correo estudiantil (CHECK)", cod === "23514", `código=${cod}`);
+  await app.query("ROLLBACK");
+
   await app.end();
   await mig.end();
 

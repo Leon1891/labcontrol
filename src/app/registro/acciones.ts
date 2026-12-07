@@ -58,7 +58,7 @@ export async function verificarCodigoEstudiante(_: EstadoRegistro, form: FormDat
     return { paso: "codigo", correo, error: "Demasiados intentos. Intenta en unos minutos." };
   }
   const agente = ((await headers()).get("user-agent") ?? "").slice(0, 300);
-  const rol = await verificarEIniciarSesion({ correo, codigo, ip, agente });
+  const rol = await verificarEIniciarSesion({ correo, codigo, ip, agente, registrarEstudiante: true });
   if (!rol) return { paso: "codigo", correo, error: "Código inválido o vencido. Verifica e inténtalo de nuevo." };
   redirect("/registro");
 }
