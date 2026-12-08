@@ -9,7 +9,7 @@ import { ESTADO_ADMIN, estadoVisual, TIPO_COMPONENTE } from "@/lib/estado";
 import { capacidad, enmascarar, fecha, fechaHora, texto } from "@/lib/formato";
 import { env } from "@/lib/env";
 import { retirarComponente } from "@/app/acciones/inventario";
-import { resolverIncidencia } from "@/app/acciones/laboratorio";
+import { ESTADO_INCIDENCIA } from "@/lib/incidencias";
 import { ChipEstado, Dato, Insignia, Vacio } from "@/components/ui";
 import { FormAsignar, PanelCaptura } from "./paneles";
 
@@ -190,14 +190,8 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
                 {e.incidencias.map((i) => (
                   <li key={i.id} className="rounded-lg bg-niebla/60 p-2.5 text-xs">
                     <p className="font-medium text-tinta">{i.descripcion}</p>
-                    <p className="text-sutil">{fechaHora(i.creadaEn)} · {nombre(i.reportadaPorId)} · {i.estado === "RESUELTA" ? "Resuelta" : "Abierta"}</p>
-                    {esAdmin && i.estado !== "RESUELTA" && (
-                      <form action={resolverIncidencia} className="mt-2 flex gap-1.5">
-                        <input type="hidden" name="incidenciaId" value={i.id} />
-                        <input name="detalle" required minLength={3} className="campo px-2.5 py-1.5 text-xs" placeholder="Reparación realizada" aria-label="Reparación realizada" />
-                        <button className="boton-secundario shrink-0 px-2.5 py-1.5 text-xs">Resolver</button>
-                      </form>
-                    )}
+                    <p className="text-sutil">{fechaHora(i.creadaEn)} · {nombre(i.reportadaPorId)} · {ESTADO_INCIDENCIA[i.estado]}</p>
+                    <Link href={`/incidencias/${i.id}`} className="mt-1.5 inline-block font-medium text-tinta hover:underline">Ver y gestionar</Link>
                   </li>
                 ))}
                 {e.mantenimientos.map((m) => (
