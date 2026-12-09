@@ -42,6 +42,13 @@ const esquema = z.object({
   MAIL_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().default("LabControl <no-responder@labcontrol.local>"),
   APP_URL: z.string().url().default("http://localhost:3000"),
+  // Modo presentación: correo EXACTO (no institucional) de la única cuenta de administrador de
+  // presentación. Vacío = desactivado. Lo escribe scripts/registrar-administrador.ts --presentacion.
+  ADMIN_CORREO_PRESENTACION: z
+    .string()
+    .optional()
+    .transform((v) => (v ?? "").trim().toLowerCase())
+    .pipe(z.union([z.literal(""), z.email("ADMIN_CORREO_PRESENTACION no es un correo válido")])),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   // ACC-02: dominios institucionales (pendientes de confirmar con la institución)
   DOMINIOS_DOCENTES: listaDominios(DOMINIOS_DOCENTES_PREDETERMINADOS),

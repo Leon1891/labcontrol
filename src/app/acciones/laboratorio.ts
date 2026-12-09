@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { exigirAdmin, exigirPersonal, exigirUsuario } from "@/lib/auth/sesion";
+import { exigirPersonal, exigirUsuario } from "@/lib/auth/sesion";
 import { auditar } from "@/lib/auditoria";
 import { conContexto, esErrorUnico } from "@/lib/db";
 
@@ -93,11 +93,16 @@ export async function usarEstaciones(ids: string[]): Promise<EstadoAccion> {
   return { ok: true, mensaje: "Utilización registrada." };
 }
 
-export async function liberarEstacion(usoId: string): Promise<EstadoAccion> {
+export async function liberarEstacion(usoId: string, observaciones?: string): Promise<EstadoAccion> {
   const u = await exigirUsuario();
   const id = z.string().uuid().parse(usoId);
+  const obs = z.string().trim().max(300, "Las observaciones admiten hasta 300 caracteres.").optional().safeParse(observaciones);
+  if (!obs.success) return { error: obs.error.issues[0]?.message };
   const n = await conContexto({ usuarioId: u.id }, async (tx) => {
-        const r = await tx.sesionUso.updateMany({ where: { id, usuarioId: u.id, finEn: null }, data: { finEn: new Date(), cerradaPor: "USUARIO" } });
+    const r = await tx.sesionUso.updateMany({
+      where: { id, usuarioId: u.id, finEn: null },
+      data: { finEn: new Date(), cerradaPor: "USUARIO", ...(obs.data ? { observaciones: obs.data } : {}) },
+    });
     if (r.count) await auditar(tx, { usuarioId: u.id, accion: "ESTACION_LIBERADA", entidad: "sesion_uso", entidadId: id });
     return r.count;
   });
@@ -137,34 +142,5 @@ export async function cerrarUsoAjeno(usoId: string, motivo: string): Promise<Est
   return n ? { ok: true, mensaje: "Sesión de uso cerrada." } : { error: "La sesión ya estaba cerrada." };
 }
 
-const fallaSchema = z.object({
-  estacionId: z.string().uuid(),
-  descripcion: z.string().trim().min(5, "Describe brevemente la falla (mínimo 5 caracteres).").max(1000),
-});
-
-export async function reportarFalla(estacionId: string, descripcion: string): Promise<EstadoAccion> {
-  const u = await exigirUsuario();
-  const v = fallaSchema.safeParse({ estacionId, descripcion });
-  if (!v.success) return { error: v.error.issues[0]?.message };
-  await conContexto({ usuarioId: u.id }, async (tx) => {
-    const i = await tx.incidencia.create({ data: { estacionId: v.data.estacionId, reportadaPorId: u.id, descripcion: v.data.descripcion } });
-    await auditar(tx, { usuarioId: u.id, accion: "FALLA_REPORTADA", entidad: "estacion", entidadId: v.data.estacionId, detalles: { incidenciaId: i.id } });
-  });
-  refrescar();
-  return { ok: true, mensaje: "Falla reportada. Gracias por avisar." };
-}
-
-/** Administrador: resolver una incidencia registrando el mantenimiento realizado. */
-export async function resolverIncidencia(form: FormData) {
-  const u = await exigirAdmin();
-  const incidenciaId = z.string().uuid().parse(form.get("incidenciaId"));
-  const detalle = z.string().trim().min(3).max(1000).parse(form.get("detalle"));
-  await conContexto({ usuarioId: u.id }, async (tx) => {
-    const ahora = new Date();
-    const inc = await tx.incidencia.update({ where: { id: incidenciaId }, data: { estado: "RESUELTA", resueltaEn: ahora } });
-    await tx.mantenimiento.create({ data: { estacionId: inc.estacionId, incidenciaId, realizadoPorId: u.id, descripcion: detalle, finEn: ahora } });
-    await auditar(tx, { usuarioId: u.id, accion: "INCIDENCIA_RESUELTA", entidad: "estacion", entidadId: inc.estacionId, detalles: { incidenciaId, detalle } });
-  });
-  revalidatePath("/inventario", "layout");
-  refrescar();
-}
+// La gestión de incidencias (reportar, atender, resolver, comentar, asignar) vive en
+// src/app/acciones/incidencias.ts (INV-07).

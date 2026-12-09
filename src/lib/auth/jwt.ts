@@ -42,10 +42,22 @@ export async function verificarToken(token: string, typ: TipoToken): Promise<Car
   }
 }
 
+/**
+ * Marca Secure de las cookies de sesión. Por defecto se activa en producción (HTTPS en el VPS).
+ * COOKIE_SEGURA=false solo para el modo local por HTTP en la red del laboratorio (acceso por QR
+ * desde un teléfono a http://IP-local:3000), donde los navegadores rechazarían una cookie Secure.
+ */
+export function cookieSegura(): boolean {
+  const v = process.env.COOKIE_SEGURA?.trim().toLowerCase();
+  if (v === "true") return true;
+  if (v === "false") return false;
+  return process.env.NODE_ENV === "production";
+}
+
 export function opcionesCookie(maxAge: number) {
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSegura(),
     sameSite: "lax" as const,
     path: "/",
     maxAge,

@@ -38,35 +38,40 @@ export const duracionSesion = (rol: Rol) => (rol === "ESTUDIANTE" ? DURACION_SES
 
 /**
  * Genera y envía un código. No revela si el correo existe: el llamador responde siempre
- * con el mismo mensaje. Con registrarEstudiante, crea la cuenta ESTUDIANTE si no existe
- * (RLS solo permite al servidor crear estudiantes).
+ * con el mismo mensaje. Con registrarEstudiante y sin cuenta, el código queda asociado al
+ * correo (registro pendiente): la cuenta ESTUDIANTE se crea solo al verificarlo.
  */
 export async function emitirCodigo({ correo, ip, registrarEstudiante = false }: { correo: string; ip: string; registrarEstudiante?: boolean }) {
   try {
     const envio = await conContexto({ sistema: true }, async (tx) => {
-      let usuario = await tx.usuario.findUnique({ where: { correo } });
-      if (!usuario && registrarEstudiante) {
-        usuario = await tx.usuario.create({ data: { correo, nombre: nombreDesdeCorreo(correo), rol: "ESTUDIANTE" } });
-        await auditar(tx, { usuarioId: usuario.id, accion: "ESTUDIANTE_REGISTRADO", entidad: "usuario", entidadId: usuario.id, ip });
-      }
-      if (!usuario || !usuario.activo) return null;
+      const usuario = await tx.usuario.findUnique({ where: { correo } });
+      if (usuario && !usuario.activo) return null;
+      if (!usuario && !registrarEstudiante) return null;
+      // Titular del código: la cuenta existente o, en un registro nuevo, el correo.
+      const titular = usuario ? { usuarioId: usuario.id } : { correo, usuarioId: null };
       const desde = new Date(Date.now() - OTP_VENTANA_MS);
       const recientes = await tx.codigoOtp.findMany({
-        where: { usuarioId: usuario.id, creadoEn: { gt: desde } },
+        where: { ...titular, creadoEn: { gt: desde } },
         orderBy: { creadoEn: "desc" },
         select: { creadoEn: true },
       });
       if (recientes.length >= OTP_MAX_POR_VENTANA) return null;
       if (recientes[0] && Date.now() - recientes[0].creadoEn.getTime() < OTP_REENVIO_MIN_MS) return null;
       // Un nuevo código invalida los anteriores.
-      await tx.codigoOtp.updateMany({ where: { usuarioId: usuario.id, usadoEn: null }, data: { usadoEn: new Date() } });
+      await tx.codigoOtp.updateMany({ where: { ...titular, usadoEn: null }, data: { usadoEn: new Date() } });
       const id = randomUUID();
       const codigo = generarCodigo();
       await tx.codigoOtp.create({
-        data: { id, usuarioId: usuario.id, codigoHmac: hmacCodigo(id, codigo), expiraEn: new Date(Date.now() + OTP_VIGENCIA_MS), ip },
+        data: { id, ...titular, codigoHmac: hmacCodigo(id, codigo), expiraEn: new Date(Date.now() + OTP_VIGENCIA_MS), ip },
       });
-      await auditar(tx, { usuarioId: usuario.id, accion: "OTP_SOLICITADO", entidad: "usuario", entidadId: usuario.id, ip });
-      return { correo: usuario.correo, codigo };
+      await auditar(tx, {
+        usuarioId: usuario?.id,
+        accion: usuario ? "OTP_SOLICITADO" : "OTP_SOLICITADO_REGISTRO",
+        entidad: usuario ? "usuario" : "registro",
+        entidadId: usuario?.id,
+        ip,
+      });
+      return { correo, codigo };
     });
     if (envio) await enviarCodigoAcceso(envio.correo, envio.codigo, OTP_VIGENCIA_MS / 60000);
   } catch (e) {
@@ -76,14 +81,17 @@ export async function emitirCodigo({ correo, ip, registrarEstudiante = false }: 
 
 /**
  * Verifica el código y, si es correcto, crea la sesión revocable y las cookies.
+ * Con registrarEstudiante, un código de registro pendiente correcto crea la cuenta ESTUDIANTE.
  * Devuelve el rol del usuario (para decidir a dónde redirigir) o null si el código no es válido.
  */
-export async function verificarEIniciarSesion({ correo, codigo, ip, agente }: { correo: string; codigo: string; ip: string; agente: string }): Promise<Rol | null> {
+export async function verificarEIniciarSesion({ correo, codigo, ip, agente, registrarEstudiante = false }: { correo: string; codigo: string; ip: string; agente: string; registrarEstudiante?: boolean }): Promise<Rol | null> {
   const sesion = await conContexto({ sistema: true }, async (tx) => {
-    const usuario = await tx.usuario.findUnique({ where: { correo } });
-    if (!usuario || !usuario.activo) return null;
+    let usuario = await tx.usuario.findUnique({ where: { correo } });
+    if (usuario && !usuario.activo) return null;
+    if (!usuario && !registrarEstudiante) return null;
+    const titular = usuario ? { usuarioId: usuario.id } : { correo, usuarioId: null };
     const otp = await tx.codigoOtp.findFirst({
-      where: { usuarioId: usuario.id, usadoEn: null, expiraEn: { gt: new Date() } },
+      where: { ...titular, usadoEn: null, expiraEn: { gt: new Date() } },
       orderBy: { creadoEn: "desc" },
     });
     if (!otp || otp.intentos >= OTP_MAX_INTENTOS) return null;
@@ -98,6 +106,11 @@ export async function verificarEIniciarSesion({ correo, codigo, ip, agente }: { 
     }
     const consumo = await tx.codigoOtp.updateMany({ where: { id: otp.id, usadoEn: null }, data: { usadoEn: new Date() } });
     if (consumo.count !== 1) return null;
+    if (!usuario) {
+      // Revisión del PR #34: la cuenta se crea aquí, con el correo ya comprobado.
+      usuario = await tx.usuario.create({ data: { correo, nombre: nombreDesdeCorreo(correo), rol: "ESTUDIANTE" } });
+      await auditar(tx, { usuarioId: usuario.id, accion: "ESTUDIANTE_REGISTRADO", entidad: "usuario", entidadId: usuario.id, ip });
+    }
     const s = await tx.sesionAuth.create({
       data: { usuarioId: usuario.id, expiraEn: new Date(Date.now() + duracionSesion(usuario.rol) * 1000), ip, userAgent: agente },
     });

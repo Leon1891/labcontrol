@@ -49,6 +49,11 @@ export type FilaUso = {
   finEn: Date | null;
   cerradaPor: string | null;
   motivoCierre: string | null;
+  /** Posición del mapa que ocupaba la computadora al iniciar el uso. */
+  posicion: string | null;
+  /** Docente responsable presente al iniciar (usos de estudiantes). */
+  responsable: string | null;
+  observaciones: string | null;
 };
 
 /**
@@ -77,9 +82,22 @@ export async function consultarUsos(u: UsuarioActual, f: FiltroUso, pagina: numb
         orderBy: { inicioEn: "desc" },
         skip: pagina === null ? 0 : (pagina - 1) * POR_PAGINA,
         take: pagina === null ? 10_000 : POR_PAGINA,
-        select: { id: true, usuarioId: true, inicioEn: true, finEn: true, cerradaPor: true, motivoCierre: true, estacion: { select: { codigo: true } } },
+        select: {
+          id: true,
+          usuarioId: true,
+          inicioEn: true,
+          finEn: true,
+          cerradaPor: true,
+          motivoCierre: true,
+          observaciones: true,
+          responsableId: true,
+          posicion: { select: { codigo: true } },
+          estacion: { select: { codigo: true } },
+        },
       }),
     ]);
+    // Nombres de los docentes responsables (aparte: no se agregan al filtro de personas).
+    const responsables = await personas(tx, [...new Set(filas.map((x) => x.responsableId).filter((id): id is string => Boolean(id)))]);
     return {
       total,
       paginas: Math.max(1, Math.ceil(total / POR_PAGINA)),
@@ -93,6 +111,9 @@ export async function consultarUsos(u: UsuarioActual, f: FiltroUso, pagina: numb
         finEn: x.finEn,
         cerradaPor: x.cerradaPor,
         motivoCierre: x.motivoCierre,
+        posicion: x.posicion?.codigo ?? null,
+        responsable: x.responsableId ? (responsables.get(x.responsableId)?.nombre ?? "Otro usuario") : null,
+        observaciones: x.observaciones,
       })),
     };
   });

@@ -1,4 +1,5 @@
 import { LogOut } from "lucide-react";
+import { AvisoEntornoPruebas } from "@/components/aviso-entorno";
 import { Marca } from "@/components/marca";
 import { NavegacionInferior, NavegacionLateral } from "@/components/navegacion";
 import { requerirPersonal } from "@/lib/auth/sesion";
@@ -11,6 +12,7 @@ export default async function LayoutPortal({ children }: LayoutProps<"/">) {
 
   return (
     <div className="min-h-dvh lg:pl-64">
+      <AvisoEntornoPruebas />
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-borde bg-white px-4 py-5 lg:flex">
         <div className="px-2 pb-6">
           <Marca />

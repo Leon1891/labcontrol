@@ -89,11 +89,16 @@ export async function HistorialUso({ u, f }: { u: UsuarioActual; f: FiltroUso })
             <tbody className="divide-y divide-borde">
               {datos.filas.map((x) => (
                 <tr key={x.id}>
-                  <td className="px-4 py-2.5 font-medium">{x.estacion}</td>
+                  <td className="px-4 py-2.5 font-medium">{x.estacion}{x.posicion && <span className="block text-xs font-normal text-sutil">Posición {x.posicion}</span>}</td>
                   <td className="px-4 py-2.5">{x.persona}<span className="block text-xs text-tenue">{x.rol ? ETIQUETA_ROL[x.rol] : ""}</span></td>
                   <td className="px-4 py-2.5 text-xs">{fechaHora(x.inicioEn)}</td>
                   <td className="px-4 py-2.5 tabular-nums">{x.finEn ? duracionEntre(x.inicioEn, x.finEn) : <span className="text-ocupada-tinta">En uso</span>}</td>
-                  <td className="px-4 py-2.5 text-xs text-tenue">{x.cerradaPor ? ETIQUETA_CIERRE[x.cerradaPor] : "—"}{x.motivoCierre ? <span className="block">{x.motivoCierre}</span> : null}</td>
+                  <td className="px-4 py-2.5 text-xs text-tenue">
+                    {x.cerradaPor ? ETIQUETA_CIERRE[x.cerradaPor] : "—"}
+                    {x.motivoCierre ? <span className="block">{x.motivoCierre}</span> : null}
+                    {x.responsable ? <span className="block">Responsable: {x.responsable}</span> : null}
+                    {x.observaciones ? <span className="block italic">«{x.observaciones}»</span> : null}
+                  </td>
                 </tr>
               ))}
             </tbody>

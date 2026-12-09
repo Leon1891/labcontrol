@@ -42,10 +42,43 @@ enum EstadoComponente {
   RETIRADO
 }
 
+/// Categoría del equipo: estaciones habituales o equipos de prácticas (PR-01…).
+enum CategoriaEquipo {
+  LABORATORIO
+  PRACTICAS
+}
+
+/// Cómo llegó (o salió) una computadora de una posición del mapa.
+enum MovimientoUbicacion {
+  ASIGNACION // desde "sin ubicación" a una posición
+  TRASLADO // de una posición a otra
+  INTERCAMBIO // dos computadoras intercambian posiciones
+  RETIRO // sale del mapa (sigue en el inventario)
+}
+
+enum TipoMobiliario {
+  SILLA
+  MESA
+  OTRO
+}
+
+enum EstadoMobiliario {
+  BUENO
+  DANADO
+  RETIRADO
+}
+
 enum EstadoIncidencia {
   ABIERTA
   EN_PROCESO
   RESUELTA
+}
+
+/// Qué registra una fila de la línea de tiempo de una incidencia (INV-07).
+enum TipoEventoIncidencia {
+  ESTADO
+  COMENTARIO
+  ASIGNACION
 }
 
 model Usuario {
@@ -56,16 +89,24 @@ model Usuario {
   activo     Boolean   @default(true)
   creadoEn   DateTime  @default(now()) @map("creado_en") @db.Timestamptz(6)
   revocadoEn DateTime? @map("revocado_en") @db.Timestamptz(6)
+  /// Cuenta de ADMINISTRADOR con correo no institucional, solo para la presentación (ver migración 20261209050000).
+  correoPresentacion Boolean @default(false) @map("correo_presentacion")
 
-  sesionesAuth        SesionAuth[]
-  codigosOtp          CodigoOtp[]
-  sesionesLaboratorio SesionLaboratorio[]
-  sesionesUso         SesionUso[]
-  incidencias         Incidencia[]
-  mantenimientos      Mantenimiento[]
-  asignaciones        AsignacionComponente[]
-  tokensCaptura       TokenCaptura[]
-  auditoria           Auditoria[]
+  sesionesAuth            SesionAuth[]
+  codigosOtp              CodigoOtp[]
+  sesionesLaboratorio     SesionLaboratorio[]
+  sesionesUso             SesionUso[]             @relation("UsuarioUso")
+  incidenciasReportadas   Incidencia[]            @relation("IncidenciaReportadaPor")
+  incidenciasAsignadas    Incidencia[]            @relation("IncidenciaAsignadaA")
+  eventosIncidencia       IncidenciaEvento[]
+  mantenimientos          Mantenimiento[]
+  asignaciones            AsignacionComponente[]
+  tokensCaptura           TokenCaptura[]
+  auditoria               Auditoria[]
+  ubicaciones             UbicacionEstacion[]
+  importaciones           ImportacionInventario[]
+  usosResponsable         SesionUso[]             @relation("ResponsableUso")
+  componentesActualizados Componente[]            @relation("ComponenteActualizadoPor")
 
   @@map("usuarios")
 }
@@ -89,7 +130,10 @@ model SesionAuth {
 /// Código OTP almacenado únicamente como HMAC-SHA256.
 model CodigoOtp {
   id         String    @id @default(uuid()) @db.Uuid
-  usuarioId  String    @map("usuario_id") @db.Uuid
+  /// Nulo solo para el registro de un estudiante nuevo: la cuenta se crea al verificar el código.
+  usuarioId  String?   @map("usuario_id") @db.Uuid
+  /// Correo estudiantil del registro pendiente (cuando aún no existe la cuenta).
+  correo     String?   @db.VarChar(254)
   codigoHmac String    @map("codigo_hmac") @db.Char(64)
   intentos   Int       @default(0)
   creadoEn   DateTime  @default(now()) @map("creado_en") @db.Timestamptz(6)
@@ -97,9 +141,10 @@ model CodigoOtp {
   usadoEn    DateTime? @map("usado_en") @db.Timestamptz(6)
   ip         String?   @db.VarChar(64)
 
-  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId, creadoEn])
+  @@index([correo, creadoEn])
   @@map("codigos_otp")
 }
 
@@ -110,32 +155,99 @@ model Laboratorio {
   ubicacion String?  @db.VarChar(200)
   creadoEn  DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
 
+  /// Se incrementa en cada cambio guardado de la distribución (concurrencia optimista).
+  versionDistribucion Int @default(0) @map("version_distribucion")
+
   estaciones Estacion[]
+  areas      Area[]
+  mobiliario Mobiliario[]
 
   @@map("laboratorios")
+}
+
+/// Zona física del laboratorio. Solo admite equipos de su categoría
+/// (las estaciones habituales no pueden ubicarse en el área de prácticas y viceversa).
+model Area {
+  id            String          @id @default(uuid()) @db.Uuid
+  laboratorioId String          @map("laboratorio_id") @db.Uuid
+  codigo        String          @db.VarChar(30)
+  nombre        String          @db.VarChar(120)
+  categoria     CategoriaEquipo
+  orden         Int             @default(0)
+  creadoEn      DateTime        @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  laboratorio Laboratorio @relation(fields: [laboratorioId], references: [id], onDelete: Restrict)
+  posiciones  Posicion[]
+
+  @@unique([laboratorioId, codigo])
+  @@map("areas")
+}
+
+/// Lugar físico del plano donde puede colocarse una computadora. Es independiente de la
+/// computadora: el número de caja NO determina la posición.
+model Posicion {
+  id       String   @id @default(uuid()) @db.Uuid
+  areaId   String   @map("area_id") @db.Uuid
+  codigo   String   @db.VarChar(20)
+  posX     Float    @map("pos_x")
+  posY     Float    @map("pos_y")
+  orden    Int      @default(0)
+  activa   Boolean  @default(true)
+  creadoEn DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  area        Area                @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  ubicaciones UbicacionEstacion[]
+  sesionesUso SesionUso[]
+
+  @@unique([areaId, codigo])
+  @@map("posiciones")
+}
+
+/// Historial de ubicación de las computadoras. La fila con hasta = NULL es la ubicación actual.
+/// Índices únicos parciales (SQL): una computadora por posición y una posición por computadora.
+model UbicacionEstacion {
+  id         String              @id @default(uuid()) @db.Uuid
+  estacionId String              @map("estacion_id") @db.Uuid
+  posicionId String              @map("posicion_id") @db.Uuid
+  desde      DateTime            @default(now()) @db.Timestamptz(6)
+  hasta      DateTime?           @db.Timestamptz(6)
+  movimiento MovimientoUbicacion
+  usuarioId  String?             @map("usuario_id") @db.Uuid
+  motivo     String?             @db.VarChar(300)
+
+  estacion Estacion @relation(fields: [estacionId], references: [id], onDelete: Restrict)
+  posicion Posicion @relation(fields: [posicionId], references: [id], onDelete: Restrict)
+  usuario  Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([estacionId, desde])
+  @@index([posicionId, desde])
+  @@map("ubicaciones_estaciones")
 }
 
 /// Estación de trabajo. Se diferencian: identificador lógico (codigo),
 /// código patrimonial, número de serie del fabricante y número de caja.
 model Estacion {
-  id                String         @id @default(uuid()) @db.Uuid
-  laboratorioId     String?        @map("laboratorio_id") @db.Uuid
-  codigo            String         @unique @db.VarChar(30)
-  nombre            String         @db.VarChar(120)
-  codigoPatrimonial String?        @unique @map("codigo_patrimonial") @db.VarChar(60)
-  numeroSerie       String?        @map("numero_serie") @db.VarChar(120)
-  numeroCaja        Int?           @map("numero_caja")
-  fabricante        String?        @db.VarChar(120)
-  modelo            String?        @db.VarChar(120)
-  estado            EstadoEstacion @default(OPERATIVA)
-  posX              Float?         @map("pos_x")
-  posY              Float?         @map("pos_y")
-  ubicacionMapa     String?        @map("ubicacion_mapa") @db.VarChar(40)
-  esExterna         Boolean        @default(false) @map("es_externa")
-  esSintetica       Boolean        @default(false) @map("es_sintetica")
-  notas             String?        @db.VarChar(1000)
-  creadoEn          DateTime       @default(now()) @map("creado_en") @db.Timestamptz(6)
-  actualizadoEn     DateTime       @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+  id                String          @id @default(uuid()) @db.Uuid
+  laboratorioId     String?         @map("laboratorio_id") @db.Uuid
+  codigo            String          @unique @db.VarChar(30)
+  nombre            String          @db.VarChar(120)
+  codigoPatrimonial String?         @unique @map("codigo_patrimonial") @db.VarChar(60)
+  numeroSerie       String?         @map("numero_serie") @db.VarChar(120)
+  numeroCaja        Int?            @map("numero_caja")
+  fabricante        String?         @db.VarChar(120)
+  modelo            String?         @db.VarChar(120)
+  estado            EstadoEstacion  @default(OPERATIVA)
+  posX              Float?          @map("pos_x")
+  posY              Float?          @map("pos_y")
+  ubicacionMapa     String?         @map("ubicacion_mapa") @db.VarChar(40)
+  esExterna         Boolean         @default(false) @map("es_externa")
+  categoria         CategoriaEquipo @default(LABORATORIO)
+  /// Procedencia del registro (p. ej. "Inventario Excel · fila origen 19").
+  procedencia       String?         @db.VarChar(200)
+  esSintetica       Boolean         @default(false) @map("es_sintetica")
+  notas             String?         @db.VarChar(1000)
+  creadoEn          DateTime        @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn     DateTime        @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
 
   laboratorio    Laboratorio?           @relation(fields: [laboratorioId], references: [id], onDelete: Restrict)
   asignaciones   AsignacionComponente[]
@@ -144,6 +256,7 @@ model Estacion {
   sesionesUso    SesionUso[]
   incidencias    Incidencia[]
   mantenimientos Mantenimiento[]
+  ubicaciones    UbicacionEstacion[]
 
   @@index([laboratorioId])
   @@index([estado])
@@ -160,13 +273,30 @@ model Componente {
   descripcion       String?          @db.VarChar(300)
   estado            EstadoComponente @default(OPERATIVO)
   detalles          Json?            @db.JsonB
+  /// Número de parte del fabricante (DP/N): NO identifica una unidad, puede repetirse.
+  numeroParte       String?          @map("numero_parte") @db.VarChar(60)
+  /// «Pendiente de registrar»: no tiene código individual (ni patrimonial ni serie). Lo mantiene un
+  /// trigger de la BD a partir de los códigos; no implica ausencia física.
+  pendiente         Boolean          @default(false)
+  notaPendiente     String?          @map("nota_pendiente") @db.VarChar(300)
+  /// «Pendiente de verificación»: hay un código registrado cuya exactitud falta confirmar físicamente.
+  porVerificar      Boolean          @default(false) @map("por_verificar")
+  notaVerificacion  String?          @map("nota_verificacion") @db.VarChar(300)
+  /// Última persona que modificó el registro desde la interfaz (la auditoría guarda el detalle).
+  actualizadoPorId  String?          @map("actualizado_por_id") @db.Uuid
+  /// Clave estable del importador (idempotencia), p. ej. "inv:CAJA-21:CABLE-2".
+  claveImportacion  String?          @unique @map("clave_importacion") @db.VarChar(80)
   esSintetico       Boolean          @default(false) @map("es_sintetico")
   creadoEn          DateTime         @default(now()) @map("creado_en") @db.Timestamptz(6)
   actualizadoEn     DateTime         @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
 
-  asignaciones AsignacionComponente[]
+  asignaciones   AsignacionComponente[]
+  incidencias    Incidencia[]
+  actualizadoPor Usuario?               @relation("ComponenteActualizadoPor", fields: [actualizadoPorId], references: [id], onDelete: SetNull)
 
   @@index([tipo])
+  @@index([pendiente])
+  @@index([porVerificar])
   @@map("componentes")
 }
 
@@ -268,30 +398,68 @@ model SesionUso {
   cerradaPor          CierreUso? @map("cerrada_por")
   motivoCierre        String?    @map("motivo_cierre") @db.VarChar(300)
 
+  /// Posición que tenía la computadora al iniciar el uso (la fija un trigger en SQL).
+  posicionId    String? @map("posicion_id") @db.Uuid
+  /// Docente responsable presente en el laboratorio cuando un estudiante inicia el uso.
+  responsableId String? @map("responsable_id") @db.Uuid
+  observaciones String? @db.VarChar(300)
+
   sesionLaboratorio SesionLaboratorio @relation(fields: [sesionLaboratorioId], references: [id], onDelete: Restrict)
   estacion          Estacion          @relation(fields: [estacionId], references: [id], onDelete: Restrict)
-  usuario           Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  usuario           Usuario           @relation("UsuarioUso", fields: [usuarioId], references: [id], onDelete: Restrict)
+  posicion          Posicion?         @relation(fields: [posicionId], references: [id], onDelete: SetNull)
+  responsable       Usuario?          @relation("ResponsableUso", fields: [responsableId], references: [id], onDelete: SetNull)
 
   @@index([estacionId, inicioEn])
   @@index([usuarioId])
   @@map("sesiones_uso")
 }
 
+/// Incidencia de una estación. Ciclo: ABIERTA → EN_PROCESO → RESUELTA (docs/CONTRATOS.md §5).
 model Incidencia {
   id             String           @id @default(uuid()) @db.Uuid
   estacionId     String           @map("estacion_id") @db.Uuid
   reportadaPorId String           @map("reportada_por_id") @db.Uuid
+  asignadaAId    String?          @map("asignada_a_id") @db.Uuid
   descripcion    String           @db.VarChar(1000)
   estado         EstadoIncidencia @default(ABIERTA)
   creadaEn       DateTime         @default(now()) @map("creada_en") @db.Timestamptz(6)
+  actualizadaEn  DateTime         @default(now()) @updatedAt @map("actualizada_en") @db.Timestamptz(6)
   resueltaEn     DateTime?        @map("resuelta_en") @db.Timestamptz(6)
+  /// Componente afectado (opcional).
+  componenteId   String?          @map("componente_id") @db.Uuid
+  /// Solución aplicada al resolver.
+  solucion       String?          @db.VarChar(1000)
 
-  estacion       Estacion        @relation(fields: [estacionId], references: [id], onDelete: Restrict)
-  reportadaPor   Usuario         @relation(fields: [reportadaPorId], references: [id], onDelete: Restrict)
+  componente     Componente?        @relation(fields: [componenteId], references: [id], onDelete: SetNull)
+  estacion       Estacion           @relation(fields: [estacionId], references: [id], onDelete: Restrict)
+  reportadaPor   Usuario            @relation("IncidenciaReportadaPor", fields: [reportadaPorId], references: [id], onDelete: Restrict)
+  asignadaA      Usuario?           @relation("IncidenciaAsignadaA", fields: [asignadaAId], references: [id], onDelete: SetNull)
   mantenimientos Mantenimiento[]
+  eventos        IncidenciaEvento[]
 
   @@index([estacionId, estado])
+  @@index([estado, creadaEn])
   @@map("incidencias")
+}
+
+/// Línea de tiempo de una incidencia: cambios de estado, comentarios y asignaciones.
+/// Inmutable (sin UPDATE ni DELETE para la aplicación). El reporte inicial se deriva de la propia incidencia.
+model IncidenciaEvento {
+  id             String               @id @default(uuid()) @db.Uuid
+  incidenciaId   String               @map("incidencia_id") @db.Uuid
+  usuarioId      String?              @map("usuario_id") @db.Uuid
+  tipo           TipoEventoIncidencia
+  estadoAnterior EstadoIncidencia?    @map("estado_anterior")
+  estadoNuevo    EstadoIncidencia?    @map("estado_nuevo")
+  comentario     String?              @db.VarChar(1000)
+  creadoEn       DateTime             @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  incidencia Incidencia @relation(fields: [incidenciaId], references: [id], onDelete: Cascade)
+  usuario    Usuario?   @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([incidenciaId, creadoEn])
+  @@map("incidencias_eventos")
 }
 
 model Mantenimiento {
@@ -327,4 +495,41 @@ model Auditoria {
   @@index([entidad, entidadId])
   @@index([creadoEn])
   @@map("auditoria")
+}
+
+/// Mobiliario del laboratorio (sillas, mesas). No se asigna a posiciones del mapa.
+model Mobiliario {
+  id                String           @id @default(uuid()) @db.Uuid
+  laboratorioId     String?          @map("laboratorio_id") @db.Uuid
+  tipo              TipoMobiliario
+  codigoPatrimonial String?          @unique @map("codigo_patrimonial") @db.VarChar(60)
+  numeroOriginal    Int?             @map("numero_original")
+  estado            EstadoMobiliario @default(BUENO)
+  notas             String?          @db.VarChar(500)
+  procedencia       String?          @db.VarChar(200)
+  claveImportacion  String?          @unique @map("clave_importacion") @db.VarChar(80)
+  esSintetico       Boolean          @default(false) @map("es_sintetico")
+  creadoEn          DateTime         @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn     DateTime         @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  laboratorio Laboratorio? @relation(fields: [laboratorioId], references: [id], onDelete: Restrict)
+
+  @@index([tipo])
+  @@map("mobiliario")
+}
+
+/// Cada ejecución confirmada del importador del inventario (trazabilidad).
+model ImportacionInventario {
+  id            String   @id @default(uuid()) @db.Uuid
+  archivoNombre String   @map("archivo_nombre") @db.VarChar(200)
+  archivoSha256 String   @map("archivo_sha256") @db.Char(64)
+  usuarioId     String?  @map("usuario_id") @db.Uuid
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+  resumen       Json     @db.JsonB
+  informe       Json     @db.JsonB
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([creadoEn])
+  @@map("importaciones_inventario")
 }

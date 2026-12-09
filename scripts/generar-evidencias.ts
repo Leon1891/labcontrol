@@ -1,8 +1,8 @@
 /**
  * Genera capturas de pantalla REALES del sistema en ejecución para la entrega académica.
  * - Abre Microsoft Edge sin interfaz mediante el protocolo DevTools (sin dependencias extra).
- * - Crea una sesión real del administrador de demostración (misma tabla sesiones_auth que el
- *   flujo OTP) y la revoca al terminar.
+ * - Crea una sesión del primer administrador activo de la base de PRUEBAS (misma tabla
+ *   sesiones_auth que el flujo OTP) y la revoca al terminar. Nunca se ejecuta sobre la base real.
  * - Opcionalmente convierte salidas de consola (.txt) reales en imágenes.
  *
  * Uso: npx tsx scripts/generar-evidencias.ts <carpetaSalida> [archivo.txt=Título ...]
@@ -15,6 +15,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Client } from "pg";
 import { DURACION_ACCESO_S, firmarToken } from "../src/lib/auth/jwt";
+import { exigirBaseDePruebas } from "./solo-pruebas";
+
+// Las capturas se toman sobre una base de PRUEBAS (por ejemplo, la restauración del respaldo).
+exigirBaseDePruebas(["DATABASE_URL"]);
 
 const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
 const BASE = process.env.APP_URL ?? "http://localhost:3000";
@@ -23,21 +27,39 @@ const salida = path.resolve(process.argv[2] ?? "evidencias");
 mkdirSync(salida, { recursive: true });
 
 type Pantalla = { archivo: string; ruta: string; movil?: boolean; sinSesion?: boolean; antes?: string };
-const PANTALLAS: Pantalla[] = [
+// Conjunto «real»: copia restaurada de la base final (inventario real, sin datos inventados).
+// Conjunto «pruebas»: base de pruebas aislada con datos SINTÉTICOS para mostrar uso e incidencias.
+const CONJUNTO = process.env.EVIDENCIAS_CONJUNTO === "pruebas" ? "pruebas" : "real";
+const PANTALLAS_REALES: Pantalla[] = [
   { archivo: "01_acceso_institucional.png", ruta: "/acceso", sinSesion: true },
   { archivo: "01b_acceso_movil.png", ruta: "/acceso", sinSesion: true, movil: true },
-  { archivo: "02_dashboard.png", ruta: "/" },
-  { archivo: "03_mapa_interactivo.png", ruta: "/laboratorio" },
-  { archivo: "03b_mapa_interactivo_movil.png", ruta: "/laboratorio", movil: true },
-  { archivo: "04_inventario.png", ruta: "/inventario" },
-  { archivo: "04b_busqueda_por_codigo.png", ruta: "/inventario?q=EST-40" },
-  { archivo: "05_registro_de_equipos.png", ruta: "/inventario/nueva" },
-  { archivo: "06_registro_de_componentes.png", ruta: "/inventario/componentes?q=DEMO-CAB" },
-  { archivo: "08_ficha_tecnica_captura_automatica.png", ruta: "/inventario/EXT-PRUEBA-01" },
-  { archivo: "09_ficha_tecnica_equipo_registrado.png", ruta: "/inventario/EST-40" },
-  { archivo: "10_historial.png", ruta: "/historial?ver=uso" },
-  { archivo: "11_administracion.png", ruta: "/administracion" },
+  { archivo: "02_panel_principal.png", ruta: "/" },
+  { archivo: "03_mapa_laboratorio.png", ruta: "/laboratorio" },
+  { archivo: "03b_mapa_movil.png", ruta: "/laboratorio", movil: true },
+  { archivo: "04_editar_distribucion.png", ruta: "/laboratorio?editar=1" },
+  { archivo: "05_inventario.png", ruta: "/inventario" },
+  { archivo: "06_inventario_pendiente.png", ruta: "/inventario/pendientes" },
+  { archivo: "06b_inventario_pendiente_movil.png", ruta: "/inventario/pendientes", movil: true },
+  { archivo: "07_monitores_integrados.png", ruta: "/inventario/componentes?q=G-160" },
+  { archivo: "08_ficha_caja_21.png", ruta: "/inventario/CAJA-21" },
+  { archivo: "09_ficha_caja_33_con_pendientes.png", ruta: "/inventario/CAJA-33" },
+  { archivo: "10_equipos_de_practicas.png", ruta: "/inventario?categoria=PRACTICAS" },
+  { archivo: "11_mobiliario_sillas.png", ruta: "/inventario/mobiliario" },
+  { archivo: "12_incidencias.png", ruta: "/incidencias" },
+  { archivo: "13_historial.png", ruta: "/historial?ver=uso" },
+  { archivo: "14_reportes_de_uso.png", ruta: "/reportes/uso" },
+  { archivo: "15_administracion.png", ruta: "/administracion" },
+  { archivo: "16_qr_estudiantes.png", ruta: "/qr/pantalla" },
 ];
+const PANTALLAS_PRUEBAS: Pantalla[] = [
+  { archivo: "P01_mapa_con_uso_sintetico.png", ruta: "/laboratorio" },
+  { archivo: "P02_panel_con_uso_sintetico.png", ruta: "/" },
+  { archivo: "P03_historial_sintetico.png", ruta: "/historial?ver=uso" },
+  { archivo: "P04_incidencias_sinteticas.png", ruta: "/incidencias" },
+  { archivo: "P05_reportes_sinteticos.png", ruta: "/reportes/uso" },
+  { archivo: "P06_ficha_equipo_sintetico.png", ruta: "/inventario/EST-40" },
+];
+const PANTALLAS = CONJUNTO === "pruebas" ? PANTALLAS_PRUEBAS : PANTALLAS_REALES;
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -79,9 +101,8 @@ async function crearSesionDemo() {
   await db.connect();
   await db.query("BEGIN");
   await db.query("SELECT set_config('lc.contexto','sistema',true)");
-  const correo = (process.env.ADMIN_CORREO_INICIAL ?? "jefatura.demo@unah.edu.hn").trim().toLowerCase();
-  const u = await db.query<{ id: string }>("SELECT id FROM usuarios WHERE correo = $1 AND activo", [correo]);
-  if (!u.rows[0]) throw new Error("No existe el administrador de demostración");
+  const u = await db.query<{ id: string }>("SELECT id FROM usuarios WHERE rol = 'ADMINISTRADOR' AND activo ORDER BY creado_en LIMIT 1");
+  if (!u.rows[0]) throw new Error("La base de pruebas no tiene un administrador activo (npm run admin:registrar).");
   const s = await db.query<{ id: string }>(
     "INSERT INTO sesiones_auth (id, usuario_id, expira_en, user_agent) VALUES (gen_random_uuid(), $1, now() + interval '20 minutes', 'generador-evidencias') RETURNING id",
     [u.rows[0].id],
@@ -167,7 +188,7 @@ async function main() {
     // Pantallas sin sesión
     for (const p of PANTALLAS.filter((x) => x.sinSesion)) await capturar(BASE + p.ruta, p.archivo, p.movil);
 
-    // Sesión real del administrador de demostración
+    // Sesión del primer administrador activo de la base de PRUEBAS (se revoca al terminar)
     const s = await crearSesionDemo();
     sid = s.sid;
     const acceso = await firmarToken({ ...s, typ: "acceso" }, DURACION_ACCESO_S);

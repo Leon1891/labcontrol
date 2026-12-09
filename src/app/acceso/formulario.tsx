@@ -7,7 +7,7 @@ import { solicitarCodigo, verificarCodigo, type EstadoAcceso } from "./acciones"
 
 const INICIAL: EstadoAcceso = { paso: "correo" };
 
-export function FormularioAcceso({ dominios }: { dominios: string[] }) {
+export function FormularioAcceso({ dominios, modoPresentacion = false }: { dominios: string[]; modoPresentacion?: boolean }) {
   const [estadoSolicitud, solicitar, enviando] = useActionState(solicitarCodigo, INICIAL);
   const [estadoVerificacion, verificar, verificando] = useActionState(verificarCodigo, INICIAL);
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
@@ -22,7 +22,8 @@ export function FormularioAcceso({ dominios }: { dominios: string[] }) {
         action={solicitar}
         onSubmit={(e) => {
           const valor = new FormData(e.currentTarget).get("correo");
-                    if (typeof valor !== "string" || !esCorreoDocente(valor, dominios)) {
+                    // En modo presentación el servidor valida el correo exacto (no se expone en la página).
+          if (typeof valor !== "string" || (!modoPresentacion && !esCorreoDocente(valor, dominios))) {
             e.preventDefault();
             setErrorLocal(mensajeDominioDocente(dominios));
           } else {

@@ -174,3 +174,45 @@ Se revisaron **todos los archivos versionados y todo el historial** (`git log --
 Con unas 10 h semanales por colaboradora, son entre **11 y 17 semanas** de calendario. Las fechas no se fijan aquí: las acuerda el equipo.
 
 **Principales incertidumbres:** estructura real del Excel; dominios institucionales definitivos; disponibilidad de SMTP institucional; características del VPS; experiencia previa de las colaboradoras con Next.js 16 y Prisma 7.
+
+
+---
+
+## Auditoría actualizada — 5 de diciembre de 2026 (finalización integral)
+
+Mismo criterio y pesos que la evaluación anterior (funcionalidad **comprobada**, no apariencia). Evidencia: pruebas en `docs/PRUEBAS.md`.
+
+| # | Área | Peso | Antes | Ahora | Evidencia / lo que falta |
+| --- | --- | :-: | :-: | :-: | --- |
+| 1 | Interfaz gráfica general | 4 | 85 % | 92 % | Logotipo de la carrera; pantallas nuevas con el mismo estilo |
+| 2 | Diseño responsivo | 3 | 70 % | 85 % | Editor y inventario probados a 375×812; tableta sin prueba formal |
+| 3 | Mapa visual del laboratorio | 6 | 70 % | 92 % | Posiciones en BD, editor, persistencia, concurrencia. Falta la distribución física real |
+| 4 | Gestión de estaciones | 5 | 85 % | 92 % | Inventario real importado, categorías, ubicación vigente |
+| 5 | Inventario de componentes | 5 | 65 % | 85 % | Edición/filtros (C1), pendientes, serie y número de parte, CSV. Faltan códigos de monitores |
+| 6 | Base de datos | 8 | 85 % | 95 % | 19 tablas, 13 migraciones, triggers e índices parciales |
+| 7 | Importación desde Excel | 7 | 0 % | 85 % | Importador idempotente aplicado al Excel real; sin pantalla web de carga |
+| 8 | Autenticación | 6 | 85 % | 90 % | Docentes y estudiantes (C2); SMTP real pendiente |
+| 9 | Roles y permisos | 5 | 55 % | 85 % | ESTUDIANTE, matriz por rol, RLS 85/85 |
+| 10 | Gestión de administradores | 3 | 80 % | 80 % | Sin cambios |
+| 11 | Docentes e ingenieros | 3 | 80 % | 80 % | Sin cambios |
+| 12 | Validación por correo institucional | 4 | 60 % | 75 % | Dominio estudiantil (C2); SMTP real pendiente |
+| 13 | Acceso mediante QR | 5 | 20 % | 75 % | QR rotativo y flujo de estudiante (C2) |
+| 14 | Registro de entradas | 3 | 75 % | 90 % | Estudiantes, pruebas |
+| 15 | Registro de salidas | 3 | 75 % | 90 % | Cierre automático, observaciones |
+| 16 | Disponibilidad de computadoras | 4 | 75 % | 90 % | Actualización periódica, disponibilidad por área |
+| 17 | Registro de incidentes | 5 | 45 % | 75 % | Componente afectado, EN_PROCESO, solución, atención por ingeniero; falta un listado global |
+| 18 | Historial de utilización | 4 | 50 % | 85 % | Filtros y exportación (C2); posición y responsable |
+| 19 | Reportes administrativos | 4 | 5 % | 65 % | Reporte de uso (C2) y CSV del inventario |
+| 20 | Seguridad | 5 | 75 % | 85 % | Triggers de integridad, uso inmutable, revisión de secretos |
+| 21 | Pruebas automatizadas | 4 | 45 % | 80 % | 92 + 39 + 85 + 12 + 20 escenarios; sin E2E de navegador |
+| 22 | Documentación | 2 | 90 % | 90 % | Actualizada |
+| 23 | Despliegue en el VPS | 2 | 10 % | 25 % | Preparado, no ejecutado |
+
+**Porcentaje global ponderado: Σ(peso × avance) = 83,85 % ≈ 84 %** (antes ≈ 60 %). Incertidumbre ±4 puntos, sobre todo por la verificación física del inventario y el despliegue.
+
+### Seguridad del repositorio (revisión del 5 de diciembre)
+
+- `.env*`, `*.xlsx` y `datos-privados/` están ignorados; los únicos .xlsx versionados son los sintéticos de `docs/recursos/`.
+- `.env.example` solo contiene marcadores (`cambiar`).
+- Antes de publicar se reemplazaron por valores ficticios algunos códigos institucionales reales usados como ejemplo en comentarios y pruebas **de commits aún no publicados** (no se reescribió historial publicado).
+- No se encontraron contraseñas, secretos JWT, tokens ni credenciales de correo en archivos versionados.
