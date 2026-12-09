@@ -1,6 +1,7 @@
 ﻿<#
 .SYNOPSIS
-  Crea en el escritorio los accesos directos «LabControl UNAH» y «Detener LabControl».
+  Crea en el escritorio los accesos directos «LabControl UNAH», «Detener LabControl» y
+  «LabControl - Demostración (datos de prueba)».
 
 .DESCRIPTION
   Los iconos se generan a partir del logotipo de la carrera (src\app\icon.png) en
@@ -74,4 +75,5 @@ function CrearAcceso([string]$nombre, [string]$script, [string]$icono, [string]$
 }
 
 CrearAcceso 'LabControl UNAH' 'iniciar-labcontrol.ps1' $icoIniciar 'Inicia LabControl UNAH y abre el sistema en el navegador' 1
-CrearAcceso 'Detener LabControl' 'detener-labcontrol.ps1' $icoDetener 'Detiene el servidor y la base de datos de LabControl' 7
+CrearAcceso 'Detener LabControl' 'detener-labcontrol.ps1' $icoDetener 'Detiene el servidor, la demostración y la base de datos de LabControl' 7
+CrearAcceso 'LabControl - Demostración (datos de prueba)' 'iniciar-demostracion.ps1' $icoIniciar 'Abre el entorno de demostración con datos sintéticos; no modifica el inventario real' 1
