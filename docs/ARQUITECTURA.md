@@ -63,6 +63,28 @@ docker/postgres/init    creación de roles de base de datos
 5. En cada petición el servidor verifica el JWT **y** que la sesión siga vigente y el usuario activo: la revocación es inmediata.
 6. `proxy.ts` redirige a `/api/auth/renovar` cuando el JWT de acceso venció, y este lo renueva solo si la sesión sigue válida.
 
+### Estudiantes (ACC-03, ACC-04)
+
+`/registro` es pública, pero solo muestra el formulario con un token de QR vigente. `/qr/pantalla` (personal) muestra un QR que cambia cada `QR_VENTANA_SEGUNDOS`; el token es un HMAC de la ventana de tiempo (`src/lib/qr.ts`) y se acepta la ventana actual o la anterior. Opcionalmente se exige que la IP esté en `LAB_REDES_PERMITIDAS` (solo con `CONFIAR_PROXY=true`). El resto del flujo OTP es el mismo que el del personal (`src/lib/auth/flujo.ts`); la sesión de un estudiante dura 4 h.
+Mientras el estudiante no verifica su primer código, no existe su cuenta: el código queda asociado al correo (`codigos_otp.correo`) y la cuenta ESTUDIANTE se crea al verificarlo.
+
+## Control de uso por rol (ACC-05, ACC-06)
+
+| Regla | Dónde se garantiza |
+| --- | --- |
+| Estudiante: una estación a la vez | Trigger `lc.validar_inicio_uso()` con bloqueo consultivo por usuario (resiste dos peticiones simultáneas) |
+| Docente: hasta 10 estaciones | Servidor (`MAXIMO_POR_ROL`) |
+| Una estación no tiene dos usos abiertos | Índice único parcial |
+| La hora de inicio la pone el servidor | Trigger (`inicio_en := now()`) |
+| El personal cierra usos ajenos con motivo | Política `sesiones_uso_update` + CHECK `sesiones_uso_motivo_admin` |
+| Cada cierre dice cómo terminó | Columna `cerrada_por` (USUARIO, SALIDA, ADMIN, AUTOMATICO) + CHECK |
+| Usos abandonados se cierran solos | `lc.cerrar_usos_abandonados(USO_MAX_HORAS)` en contexto sistema, como máximo una vez por minuto al consultar el mapa |
+
+Los nombres de otras personas solo los ve el personal, mediante `lc.nombres_usuarios()` (SECURITY DEFINER).
+
+## Historial y reportes (ACC-08, ACC-09)
+
+`src/lib/uso.ts` consulta los usos que se traslapan con el rango (hora de Honduras, `src/lib/rango.ts`). `src/lib/reportes-uso.ts` reparte cada uso por estación, día, franja horaria y rol (funciones puras con pruebas). Las exportaciones CSV (`/historial/exportar`, `/reportes/uso/exportar`) incluyen BOM para Excel y neutralizan fórmulas (`=`, `+`, `-`, `@`).
 ## Módulo 1
 
 Estaciones con identificador lógico, código patrimonial, número de serie y número de caja como campos **distintos**. Componentes con tipo, código patrimonial único, marca, modelo y serie. La asociación vive en `asignaciones_componentes`: sustituir un componente cierra la asignación anterior (`retirado_en`) y crea una nueva, conservando el historial. Los cambios relevantes se registran en `auditoria`.

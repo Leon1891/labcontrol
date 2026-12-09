@@ -44,3 +44,15 @@ export function enmascarar(valor: string | null | undefined): string {
 
 export const texto = (v: string | number | null | undefined) =>
   v === null || v === undefined || v === "" ? "No disponible" : String(v);
+
+/** Duración legible: 45 min, 1 h 05 min. Valores negativos se tratan como 0. */
+export function duracion(ms: number): string {
+  const min = Math.max(0, Math.floor(ms / 60000));
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
+}
+
+/** Duración desde `desde` hasta `hasta` (o hasta ahora, si sigue abierta). */
+export function duracionEntre(desde: Date | string, hasta?: Date | string | null): string {
+  return duracion((hasta ? new Date(hasta).getTime() : Date.now()) - new Date(desde).getTime());
+}

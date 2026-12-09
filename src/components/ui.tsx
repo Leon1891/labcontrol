@@ -69,3 +69,20 @@ export function Dato({ etiqueta, valor, origen }: { etiqueta: string; valor: Rea
     </div>
   );
 }
+
+/**
+ * Estado de REGISTRO de un componente (inventario), distinto del estado operativo:
+ *  - «Pendiente de registrar»: no tiene código individual.
+ *  - «Pendiente de verificación»: tiene código, pero falta confirmarlo físicamente.
+ */
+export function EstadoRegistro({ pendiente, porVerificar, confirmado = false }: { pendiente: boolean; porVerificar: boolean; confirmado?: boolean }) {
+  if (pendiente) return <Insignia tono="aviso">Pendiente de registrar</Insignia>;
+  if (porVerificar) return <Insignia tono="dorado">Pendiente de verificación</Insignia>;
+  return confirmado ? <Insignia tono="auto">Registrado</Insignia> : null;
+}
+
+/** Código visible de un componente: patrimonial, serie o el texto del estado pendiente (nunca se guarda como código). */
+export function CodigoComponente({ codigoPatrimonial, numeroSerie, numeroParte }: { codigoPatrimonial: string | null; numeroSerie: string | null; numeroParte?: string | null }) {
+  const partes = [codigoPatrimonial, numeroSerie && `S/N ${numeroSerie}`, numeroParte && `P/N ${numeroParte}`].filter(Boolean);
+  return partes.length ? <span className="font-mono">{partes.join(" · ")}</span> : <span className="italic text-falla-tinta">Pendiente de registrar</span>;
+}

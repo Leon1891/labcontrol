@@ -7,6 +7,9 @@ import { COOKIE_ACCESO, COOKIE_SESION, verificarToken } from "@/lib/auth/jwt";
  * en cada página/acción y, además, mediante RLS en PostgreSQL.
  */
 export async function proxy(req: NextRequest) {
+  // ACC-03: /registro es pública (el QR abre el flujo); con sesión se renueva igual que el portal.
+  const ruta = req.nextUrl.pathname;
+  const publica = ruta === "/registro" || ruta.startsWith("/registro/");
   const acceso = req.cookies.get(COOKIE_ACCESO)?.value;
   if (acceso && (await verificarToken(acceso, "acceso"))) {
     const r = NextResponse.next();
@@ -18,6 +21,11 @@ export async function proxy(req: NextRequest) {
     const url = new URL("/api/auth/renovar", req.url);
     url.searchParams.set("siguiente", destino);
     return NextResponse.redirect(url);
+  }
+  if (publica) {
+    const r = NextResponse.next();
+    r.headers.set("Cache-Control", "private, no-store");
+    return r;
   }
   return NextResponse.redirect(new URL("/acceso", req.url));
 }

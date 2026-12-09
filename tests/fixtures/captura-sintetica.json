@@ -1,0 +1,70 @@
+{
+  "formato": "labcontrol-hardware",
+  "version": "1.0",
+  "versionScript": "1.0.0",
+  "capturadoEn": "2026-12-01T12:00:00.000Z",
+  "equipo": {
+    "fabricante": "Fabricante Demo",
+    "modelo": "Modelo Demo",
+    "nombre": "DEMO-PC-01",
+    "numeroSerie": "DEMO-SN-0001",
+    "tipoSistema": "x64-based PC"
+  },
+  "procesadores": [
+    {
+      "nombre": "Intel(R) Core(TM) i3-N305",
+      "fabricante": "GenuineIntel",
+      "nucleos": 8,
+      "hilos": 8,
+      "velocidadMaxMHz": 1800
+    }
+  ],
+  "memoria": {
+    "totalBytes": 8226631680,
+    "modulos": [
+      {
+        "capacidadBytes": 8589934592,
+        "velocidadMHz": 3200,
+        "fabricante": "Fabricante Demo",
+        "numeroParte": "DEMO-PARTE-RAM",
+        "ranura": "Bottom"
+      }
+    ]
+  },
+  "discos": [
+    {
+      "modelo": "Disco Demo 512G",
+      "interfaz": "SCSI",
+      "tipoMedio": "SSD",
+      "tamanoBytes": 512105932800,
+      "numeroSerie": "DEMO-SN-0002"
+    }
+  ],
+  "graficas": [
+    {
+      "nombre": "Intel(R) UHD Graphics",
+      "memoriaBytes": 2147479552,
+      "versionControlador": "32.0.101.7076",
+      "resolucion": "1920x1080"
+    }
+  ],
+  "placaBase": {
+    "fabricante": "Fabricante Demo",
+    "producto": "PLACA-DEMO",
+    "numeroSerie": "DEMO-SN-0003"
+  },
+  "bios": {
+    "fabricante": "BIOS Demo",
+    "version": "DEMO-1.0",
+    "fechaLanzamiento": "2026-01-01",
+    "numeroSerie": "DEMO-SN-0004"
+  },
+  "sistemaOperativo": {
+    "nombre": "Microsoft Windows 11 Home Single Language",
+    "version": "10.0.26300",
+    "compilacion": "26300",
+    "arquitectura": "64 bits"
+  },
+  "noDisponible": [],
+  "_nota": "Captura SINTÉTICA para pruebas (sin números de serie reales)."
+}
