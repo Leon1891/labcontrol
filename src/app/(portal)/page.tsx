@@ -21,9 +21,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
     resumenInventario(u),
     searchParams,
   ]);
-  const conteo = (e: EstadoVisual) => estaciones.filter((x) => x.estado === e).length;
+  // Solo cuentan las computadoras ubicadas en el plano: las demás aún no pueden usarse.
+  const ubicadas = estaciones.filter((x) => x.posX !== null && x.posY !== null);
+  const sinUbicar = estaciones.length - ubicadas.length;
+  const conteo = (e: EstadoVisual) => ubicadas.filter((x) => x.estado === e).length;
   const tarjetas: { etiqueta: string; valor: number; estado?: EstadoVisual }[] = [
-    { etiqueta: "En el mapa", valor: estaciones.length },
+    { etiqueta: "En el mapa", valor: ubicadas.length },
     { etiqueta: "Disponibles", valor: conteo("disponible"), estado: "disponible" },
     { etiqueta: "Ocupadas", valor: conteo("ocupada"), estado: "ocupada" },
     { etiqueta: "Con falla", valor: conteo("falla"), estado: "falla" },
@@ -48,9 +51,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
         ))}
       </section>
 
-      {estaciones.length === 0 && (
+      {sinUbicar > 0 && (
         <p className="mt-3 rounded-lg bg-niebla px-3 py-2 text-xs text-tenue">
-          Ninguna computadora está ubicada todavía en el mapa. Un administrador las coloca desde{" "}
+          {ubicadas.length === 0 ? "Ninguna computadora está ubicada todavía en el mapa" : `${sinUbicar} computadora(s) del inventario aún sin ubicar en el mapa`}. Un administrador las coloca desde{" "}
           <Link href="/laboratorio" className="font-medium text-institucional hover:underline">Laboratorio → Editar distribución</Link>.
         </p>
       )}
