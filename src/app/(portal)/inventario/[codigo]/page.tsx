@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Cpu, HardDrive, MemoryStick, Monitor, Pencil, ScanLine, Unlink } from "lucide-react";
 import { requerirPersonal } from "@/lib/auth/sesion";
 import { fichaEstacion, opcionesComponentes } from "@/lib/consultas";
-import { capturaSchema, type Captura } from "@/lib/hardware";
+import { cambiosDesdeCaptura, capturaSchema, type Captura } from "@/lib/hardware";
 import { ESTADO_ADMIN, estadoVisual, TIPO_COMPONENTE } from "@/lib/estado";
 import { capacidad, enmascarar, fecha, fechaHora, texto } from "@/lib/formato";
 import { env } from "@/lib/env";
@@ -12,7 +12,7 @@ import { retirarComponente } from "@/app/acciones/inventario";
 import { ESTADO_INCIDENCIA } from "@/lib/incidencias";
 import { ChipEstado, CodigoComponente, Dato, EstadoRegistro, Insignia, Vacio } from "@/components/ui";
 import { EditarComponente } from "../componentes/editar-componente";
-import { FormAsignar, FormEstadoOperativo, FormFalla, PanelCaptura } from "./paneles";
+import { AplicarCaptura, FormAsignar, FormEstadoOperativo, FormFalla, PanelCaptura } from "./paneles";
 
 
 const MOVIMIENTO = { ASIGNACION: "Asignación", TRASLADO: "Traslado", INTERCAMBIO: "Intercambio", RETIRO: "Retiro" } as const;
@@ -33,6 +33,10 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
   const ultima = e.capturas[0];
   const parsed = ultima ? capturaSchema.safeParse(ultima.datos) : null;
   const cap: Captura | null = parsed?.success ? parsed.data : null;
+  // Qué puede asignar la última captura a la ficha (fabricante, modelo y número de serie).
+  const asignable = cap && esAdmin && !e.esExterna ? cambiosDesdeCaptura(e, cap) : null;
+  const ETIQUETA = { fabricante: "Fabricante", modelo: "Modelo", numeroSerie: "N.º de serie" } as const;
+  const mostrar = (campo: keyof typeof ETIQUETA, v: string | null) => (v === null ? "No registrado" : campo === "numeroSerie" ? enmascarar(v) : v);
   const activas = e.asignaciones.filter((a) => !a.retiradoEn);
   const opciones = esAdmin
     ? (await opcionesComponentes(u, e.id)).map((c) => ({
@@ -92,6 +96,14 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
               </>
             ) : (
               <div className="grid gap-5">
+                {asignable && ultima && (
+                  <AplicarCaptura
+                    estacionId={e.id}
+                    capturaId={ultima.id}
+                    conflictoSerie={asignable.conflictoSerie}
+                    cambios={asignable.cambios.map((c) => ({ etiqueta: ETIQUETA[c.campo], actual: mostrar(c.campo, c.actual), nuevo: mostrar(c.campo, c.nuevo) }))}
+                  />
+                )}
                 <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                   <Dato etiqueta="Fabricante" valor={texto(cap.equipo.fabricante ?? e.fabricante)} origen={cap.equipo.fabricante ? "auto" : "manual"} />
                   <Dato etiqueta="Modelo" valor={texto(cap.equipo.modelo ?? e.modelo)} origen={cap.equipo.modelo ? "auto" : "manual"} />
@@ -179,7 +191,7 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
           {esAdmin && (
             <section className="tarjeta p-5" aria-labelledby="t-cap">
               <h2 id="t-cap" className="mb-3 flex items-center gap-2 text-[15px] font-semibold"><ScanLine className="size-4" aria-hidden /> Captura de hardware</h2>
-              <PanelCaptura estacionId={e.id} servidor={env().APP_URL} />
+              <PanelCaptura estacionId={e.id} servidor={env().APP_URL} ultimaCaptura={ultima ? ultima.id : null} />
             </section>
           )}
 

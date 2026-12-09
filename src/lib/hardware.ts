@@ -67,3 +67,44 @@ export function resumenCaptura(c: Captura) {
     versionScript: c.versionScript,
   };
 }
+
+/**
+ * Valores de relleno que algunos fabricantes dejan en la BIOS («To be filled by O.E.M.»,
+ * «System Serial Number», «Default string»…). No identifican nada: nunca se asignan al equipo.
+ */
+const RELLENO_FABRICANTE = /^(to be filled( by o\.?e\.?m\.?)?|default( string)?|system (product name|serial number|manufacturer|version)|not (applicable|specified|available)|o\.?e\.?m\.?|none|n\/?a|unknown|0+|x+|\.+|-+)$/i;
+
+export function valorUtil(v: string | null | undefined): string | null {
+  const t = v?.trim();
+  return t && !RELLENO_FABRICANTE.test(t) ? t : null;
+}
+
+const mismoValor = (a: string | null, b: string | null) => (a ?? "").trim().toUpperCase() === (b ?? "").trim().toUpperCase();
+
+export type CampoCaptura = "fabricante" | "modelo" | "numeroSerie";
+export type CambioCaptura = { campo: CampoCaptura; actual: string | null; nuevo: string };
+
+/**
+ * Datos de identificación del equipo que una captura puede asignar a su ficha.
+ * - Fabricante y modelo se completan o actualizan con lo detectado.
+ * - El número de serie solo se completa si el equipo no tiene uno: si ya tiene uno DISTINTO,
+ *   la captura podría ser de otra computadora y no se asigna nada (conflictoSerie).
+ */
+export function cambiosDesdeCaptura(
+  equipo: { fabricante: string | null; modelo: string | null; numeroSerie: string | null },
+  captura: Captura,
+): { cambios: CambioCaptura[]; conflictoSerie: boolean } {
+  const detectado = {
+    fabricante: valorUtil(captura.equipo.fabricante),
+    modelo: valorUtil(captura.equipo.modelo),
+    numeroSerie: valorUtil(captura.equipo.numeroSerie),
+  };
+  const conflictoSerie = detectado.numeroSerie !== null && equipo.numeroSerie !== null && !mismoValor(detectado.numeroSerie, equipo.numeroSerie);
+  if (conflictoSerie) return { cambios: [], conflictoSerie };
+  const cambios: CambioCaptura[] = [];
+  for (const campo of ["fabricante", "modelo", "numeroSerie"] as const) {
+    const nuevo = detectado[campo];
+    if (nuevo !== null && !mismoValor(nuevo, equipo[campo])) cambios.push({ campo, actual: equipo[campo], nuevo });
+  }
+  return { cambios, conflictoSerie };
+}

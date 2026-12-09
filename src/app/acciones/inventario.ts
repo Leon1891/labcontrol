@@ -6,7 +6,7 @@ import { z } from "zod";
 import { exigirAdmin } from "@/lib/auth/sesion";
 import { auditar } from "@/lib/auditoria";
 import { camposErrorUnico, conContexto, esErrorUnico, type Tx } from "@/lib/db";
-import { capturaSchema, TAMANO_MAXIMO_CAPTURA } from "@/lib/hardware";
+import { cambiosDesdeCaptura, capturaSchema, TAMANO_MAXIMO_CAPTURA } from "@/lib/hardware";
 import { MENSAJE_MARCADOR, sinMarcador } from "@/lib/codigos";
 import {
   guardarCaptura,
@@ -753,6 +753,46 @@ export async function cambiarEstadoOperativo(_: EstadoFormulario, form: FormData
     revalidatePath("/inventario", "layout");
     revalidatePath("/laboratorio");
     revalidatePath("/");
+  }
+  return r;
+}
+
+const ETIQUETA_CAMPO = { fabricante: "fabricante", modelo: "modelo", numeroSerie: "número de serie" } as const;
+
+/**
+ * Administrador: asigna a la ficha del equipo el fabricante, el modelo y el número de serie
+ * detectados por una captura de hardware de ESE equipo. No sobrescribe un número de serie
+ * distinto (la captura podría ser de otra computadora). Queda auditado con los valores previos.
+ */
+export async function aplicarCaptura(_: EstadoFormulario, form: FormData): Promise<EstadoFormulario> {
+  const u = await exigirAdmin();
+  const v = z.object({ estacionId: z.string().uuid(), capturaId: z.string().uuid() }).safeParse(Object.fromEntries(form));
+  if (!v.success) return { error: "Solicitud no válida." };
+  const { estacionId, capturaId } = v.data;
+  const r = await conContexto({ usuarioId: u.id }, async (tx): Promise<EstadoFormulario> => {
+    const captura = await tx.capturaHardware.findFirst({ where: { id: capturaId, estacionId }, select: { datos: true } });
+    const equipo = await tx.estacion.findUnique({ where: { id: estacionId }, select: { codigo: true, fabricante: true, modelo: true, numeroSerie: true } });
+    if (!captura || !equipo) return { error: "La captura no pertenece a este equipo." };
+    const datos = capturaSchema.safeParse(captura.datos);
+    if (!datos.success) return { error: "La captura no tiene un formato válido." };
+    const { cambios, conflictoSerie } = cambiosDesdeCaptura(equipo, datos.data);
+    if (conflictoSerie) {
+      return { error: "El número de serie detectado no coincide con el registrado: la captura podría ser de otra computadora. Verifíquelo y, si corresponde, corríjalo desde «Editar»." };
+    }
+    if (cambios.length === 0) return { ok: true, mensaje: "La ficha ya coincide con la captura: no hay datos nuevos que asignar." };
+    await tx.estacion.update({ where: { id: estacionId }, data: Object.fromEntries(cambios.map((c) => [c.campo, c.nuevo])) });
+    await auditar(tx, {
+      usuarioId: u.id,
+      accion: "CAPTURA_APLICADA",
+      entidad: "estacion",
+      entidadId: estacionId,
+      detalles: { capturaId, cambios: Object.fromEntries(cambios.map((c) => [c.campo, { antes: c.actual, despues: c.nuevo }])) },
+    });
+    return { ok: true, mensaje: `Datos asignados a ${equipo.codigo}: ${cambios.map((c) => ETIQUETA_CAMPO[c.campo]).join(", ")}.` };
+  });
+  if (r.ok) {
+    revalidatePath("/inventario", "layout");
+    revalidatePath("/laboratorio");
   }
   return r;
 }
