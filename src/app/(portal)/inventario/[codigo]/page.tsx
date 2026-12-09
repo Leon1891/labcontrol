@@ -10,8 +10,9 @@ import { capacidad, enmascarar, fecha, fechaHora, texto } from "@/lib/formato";
 import { env } from "@/lib/env";
 import { retirarComponente } from "@/app/acciones/inventario";
 import { ESTADO_INCIDENCIA } from "@/lib/incidencias";
-import { ChipEstado, Dato, Insignia, Vacio } from "@/components/ui";
-import { FormAsignar, FormFalla, PanelCaptura } from "./paneles";
+import { ChipEstado, CodigoComponente, Dato, EstadoRegistro, Insignia, Vacio } from "@/components/ui";
+import { EditarComponente } from "../componentes/editar-componente";
+import { FormAsignar, FormEstadoOperativo, FormFalla, PanelCaptura } from "./paneles";
 
 
 const MOVIMIENTO = { ASIGNACION: "Asignación", TRASLADO: "Traslado", INTERCAMBIO: "Intercambio", RETIRO: "Retiro" } as const;
@@ -68,7 +69,7 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
             <h2 id="t-ident" className="mb-4 text-[15px] font-semibold">Identificación</h2>
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <Dato etiqueta="Identificador lógico" valor={e.codigo} origen="manual" />
-              <Dato etiqueta="Código patrimonial" valor={e.codigoPatrimonial ?? "Pendiente de confirmar"} origen="manual" />
+              <Dato etiqueta="Código de inventario del equipo" valor={e.codigoPatrimonial ?? <span className="italic text-falla-tinta">Pendiente de registrar</span>} origen="manual" />
               <Dato etiqueta="N.º de serie (fabricante)" valor={enmascarar(e.numeroSerie)} origen="manual" />
               <Dato etiqueta="Número de caja" valor={e.numeroCaja ?? "No registrado"} origen="manual" />
               <Dato etiqueta="Estado administrativo" valor={ESTADO_ADMIN[e.estado]} origen="manual" />
@@ -135,17 +136,19 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
             {activas.length === 0 ? <Vacio titulo="Sin componentes asociados" /> : (
               <ul className="divide-y divide-borde">
                 {activas.map((a) => (
-                  <li key={a.id} className="flex items-center gap-3 py-2.5">
+                  <li key={a.id} className="flex items-start gap-3 py-2.5">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">
+                      <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
                         {a.componente.descripcion ?? TIPO_COMPONENTE[a.componente.tipo]} {a.componente.esSintetico && <Insignia>Demo</Insignia>}
-                        {a.componente.pendiente && <Insignia tono="aviso">Pendiente de verificar</Insignia>}
+                        <EstadoRegistro pendiente={a.componente.pendiente} porVerificar={a.componente.porVerificar} />
                       </p>
-                      <p className="truncate text-xs text-tenue">
-                        {[a.componente.codigoPatrimonial, a.componente.numeroSerie && `S/N ${a.componente.numeroSerie}`, a.componente.numeroParte && `P/N ${a.componente.numeroParte}`].filter(Boolean).join(" · ") || "Sin código registrado"}
+                      <p className="break-words text-xs text-tenue">
+                        <CodigoComponente {...a.componente} />
                         {" · "}{[a.componente.marca, a.componente.modelo].filter(Boolean).join(" ") || "Sin marca/modelo"} · desde {fecha(a.asignadoEn)}
                       </p>
                       {a.componente.pendiente && a.componente.notaPendiente && <p className="text-[11px] text-falla-tinta">{a.componente.notaPendiente}</p>}
+                      {a.componente.porVerificar && a.componente.notaVerificacion && <p className="text-[11px] text-[#7a6114]">{a.componente.notaVerificacion}</p>}
+                      {esAdmin && <EditarComponente componente={a.componente} etiqueta={a.componente.pendiente ? "Registrar código" : "Editar"} />}
                     </div>
                     {esAdmin && (
                       <form action={retirarComponente}>
@@ -167,6 +170,12 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
         </div>
 
         <aside className="grid content-start gap-5">
+          {esAdmin && !e.esExterna && (
+            <section className="tarjeta p-5" aria-labelledby="t-estado">
+              <h2 id="t-estado" className="mb-3 text-[15px] font-semibold">Estado operativo</h2>
+              <FormEstadoOperativo estacionId={e.id} estado={e.estado} />
+            </section>
+          )}
           {esAdmin && (
             <section className="tarjeta p-5" aria-labelledby="t-cap">
               <h2 id="t-cap" className="mb-3 flex items-center gap-2 text-[15px] font-semibold"><ScanLine className="size-4" aria-hidden /> Captura de hardware</h2>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Armchair, ChevronRight, Cpu, Download, Package, Plus, Search } from "lucide-react";
+import { Armchair, ChevronRight, ClipboardList, Cpu, Download, Package, Plus, Search } from "lucide-react";
 import { requerirPersonal } from "@/lib/auth/sesion";
 import { listarEstaciones } from "@/lib/consultas";
 import { estadoVisual } from "@/lib/estado";
@@ -58,6 +58,7 @@ export default async function PaginaInventario({ searchParams }: PageProps<"/inv
         descripcion="Equipos, componentes y fichas técnicas."
         acciones={
           <>
+            <Link href="/inventario/pendientes" className="boton-secundario"><ClipboardList className="size-4" aria-hidden /> Pendientes</Link>
             <Link href="/inventario/componentes" className="boton-secundario"><Package className="size-4" aria-hidden /> Componentes</Link>
             <Link href="/inventario/mobiliario" className="boton-secundario"><Armchair className="size-4" aria-hidden /> Mobiliario</Link>
             <a href={url({}, "/inventario/exportar")} className="boton-secundario"><Download className="size-4" aria-hidden /> Exportar CSV</a>
@@ -90,7 +91,7 @@ export default async function PaginaInventario({ searchParams }: PageProps<"/inv
             {c.etiqueta}
           </Link>
         ))}
-        <Link href={url({ pendientes: pendientes ? null : "1" })} aria-pressed={pendientes} className={chip(pendientes)}>Pendientes de verificar</Link>
+        <Link href={url({ pendientes: pendientes ? null : "1" })} aria-pressed={pendientes} className={chip(pendientes)}>Con información pendiente</Link>
         <Link href={url({ sinUbicacion: sinUbicacion ? null : "1" })} aria-pressed={sinUbicacion} className={chip(sinUbicacion)}>Sin ubicación en el mapa</Link>
       </nav>
 
@@ -114,7 +115,7 @@ export default async function PaginaInventario({ searchParams }: PageProps<"/inv
                       <ChipEstado estado={ev} pequeno />
                       {e.esExterna && <Insignia tono="aviso">Equipo externo de pruebas</Insignia>}
                       {e.esSintetica && <Insignia>Demostración</Insignia>}
-                      {e.asignaciones.length > 0 && <Insignia tono="aviso">{e.asignaciones.length} pendiente(s)</Insignia>}
+                      {e.asignaciones.length > 0 && <Insignia tono="aviso">{e.asignaciones.length} código(s) pendiente(s)</Insignia>}
                     </div>
                     <p className="mt-0.5 truncate text-xs text-tenue">
                       {e.codigoPatrimonial ? `Inventario ${e.codigoPatrimonial}` : "Sin código de inventario"} · {e._count.asignaciones} componentes ·{" "}
@@ -130,7 +131,7 @@ export default async function PaginaInventario({ searchParams }: PageProps<"/inv
           })}
         </ul>
       )}
-      <p className="mt-4 text-xs text-sutil">{estaciones.length} equipo(s). Los registros marcados como “Demostración” son datos sintéticos; los equipos «Caja N» y «PR-0N» provienen del inventario institucional importado.</p>
+      <p className="mt-4 text-xs text-sutil">{estaciones.length} equipo(s). Los equipos «Caja N» y «PR-0N» provienen del inventario institucional importado. Los códigos pendientes no impiden usar una computadora.</p>
     </div>
   );
 }

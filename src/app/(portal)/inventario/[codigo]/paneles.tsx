@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Check, Copy, FileUp, KeyRound, Link2, Loader2 } from "lucide-react";
-import { asignarComponente, generarTokenCaptura, importarCaptura, type EstadoFormulario } from "@/app/acciones/inventario";
+import { asignarComponente, cambiarEstadoOperativo, generarTokenCaptura, importarCaptura, type EstadoFormulario } from "@/app/acciones/inventario";
 import type { EstadoAccion } from "@/app/acciones/laboratorio";
 import { reportarFallaFicha } from "@/app/acciones/incidencias";
 
@@ -110,6 +110,32 @@ export function FormFalla({ estacionId, componentes }: { estacionId: string; com
       {(estado.error || estado.mensaje) && (
         <p role={estado.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-xs ${estado.error ? "bg-ocupada-fondo text-ocupada-tinta" : "bg-disponible-fondo text-disponible-tinta"}`}>{estado.error ?? estado.mensaje}</p>
       )}
+    </form>
+  );
+}
+
+const OPCIONES_ESTADO = [
+  { valor: "OPERATIVA", etiqueta: "Operativa (disponible para uso)" },
+  { valor: "FALLA", etiqueta: "Con falla" },
+  { valor: "MANTENIMIENTO", etiqueta: "En mantenimiento" },
+  { valor: "BAJA", etiqueta: "Fuera de servicio" },
+] as const;
+
+/** Administrador: cambia el estado operativo (no modifica el inventario ni la ubicación). */
+export function FormEstadoOperativo({ estacionId, estado }: { estacionId: string; estado: string }) {
+  const [r, accion, guardando] = useActionState<EstadoFormulario, FormData>(cambiarEstadoOperativo, {});
+  return (
+    <form action={accion} className="grid gap-2" key={estado}>
+      <input type="hidden" name="estacionId" value={estacionId} />
+      <label htmlFor="estado-operativo" className="etiqueta">Estado operativo</label>
+      <select id="estado-operativo" name="estado" defaultValue={estado} className="campo">
+        {OPCIONES_ESTADO.map((o) => <option key={o.valor} value={o.valor}>{o.etiqueta}</option>)}
+      </select>
+      <label htmlFor="estado-motivo" className="etiqueta">Motivo</label>
+      <input id="estado-motivo" name="motivo" required minLength={3} maxLength={300} className="campo" placeholder="Ej.: fuente de poder dañada" />
+      {(r.error || r.mensaje) && <p role={r.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-xs ${r.error ? "bg-ocupada-fondo text-ocupada-tinta" : "bg-disponible-fondo text-disponible-tinta"}`}>{r.error ?? r.mensaje}</p>}
+      <button className="boton-secundario" disabled={guardando}>{guardando ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null} Guardar estado</button>
+      <p className="text-[11px] text-sutil">Independiente del inventario: un equipo con códigos pendientes puede estar operativo.</p>
     </form>
   );
 }

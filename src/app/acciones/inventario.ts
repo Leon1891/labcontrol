@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { exigirAdmin } from "@/lib/auth/sesion";
 import { auditar } from "@/lib/auditoria";
-import { camposErrorUnico, conContexto, esErrorUnico } from "@/lib/db";
+import { camposErrorUnico, conContexto, esErrorUnico, type Tx } from "@/lib/db";
 import { capturaSchema, TAMANO_MAXIMO_CAPTURA } from "@/lib/hardware";
 import {
   guardarCaptura,
@@ -35,6 +35,14 @@ function valoresDe(form: FormData): Record<string, string> {
 const opcional = (max: number) =>
   z.string().trim().max(max).optional().transform((v) => (v ? v : null));
 
+/**
+ * Textos que describen un ESTADO y no un código. «Pendiente de registrar» y «Pendiente de
+ * verificación» se guardan en columnas propias; nunca como si fueran un código de inventario.
+ */
+const MARCADOR = /(pendiente|sin c[oó]digo|por (registrar|verificar)|^n\/?a$|^-+$|^x+$|^\?+$)/i;
+const MENSAJE_MARCADOR = "Deja el campo vacío si aún no tienes el código: el sistema lo mostrará como «Pendiente de registrar».";
+const sinMarcador = (v: string | null) => v === null || !MARCADOR.test(v);
+
 const codigoOpcional = z
   .string()
   .trim()
@@ -45,7 +53,12 @@ const codigoOpcional = z
     // Se admiten espacios simples: los códigos institucionales reales los traen (p. ej. «INV. Z - 12345»).
     (v) => v === null || /^[A-Z0-9](?:[A-Z0-9._/-]| (?! ))*$/.test(v),
     "Solo letras, números, espacios simples y . _ / -",
-  );
+  )
+  .refine(sinMarcador, MENSAJE_MARCADOR);
+
+const serieOpcional = opcional(120)
+  .transform((v) => (v ? v.toUpperCase() : null))
+  .refine(sinMarcador, MENSAJE_MARCADOR);
 
 const numeroOpcional = z
   .string()
@@ -247,7 +260,8 @@ const componenteSchema = z.object({
     "OTRO",
   ]),
   codigoPatrimonial: codigoOpcional,
-  numeroSerie: opcional(120),
+  numeroSerie: serieOpcional,
+  numeroParte: opcional(60),
   marca: opcional(80),
   modelo: opcional(120),
   descripcion: opcional(300),
@@ -278,7 +292,9 @@ export async function registrarComponente(
 
   try {
     await conContexto({ usuarioId: u.id }, async (tx) => {
-      const c = await tx.componente.create({ data: datos });
+      const dup = await duplicadosComponente(tx, datos);
+      if (Object.keys(dup).length) throw new ErrorDuplicado(dup);
+      const c = await tx.componente.create({ data: { ...datos, actualizadoPorId: u.id } });
 
       await auditar(tx, {
         usuarioId: u.id,
@@ -312,6 +328,9 @@ export async function registrarComponente(
       }
     });
   } catch (e) {
+    if (e instanceof ErrorDuplicado) {
+      return { error: "Código duplicado: no se guardó nada.", errores: e.errores, valores };
+    }
     if (esErrorUnico(e)) {
       return {
         error: "Código duplicado.",
@@ -349,12 +368,63 @@ const editarComponenteSchema = z.object({
     "OTRO",
   ]),
   codigoPatrimonial: codigoOpcional,
-  numeroSerie: opcional(120),
+  numeroSerie: serieOpcional,
+  numeroParte: opcional(60),
   marca: opcional(80),
   modelo: opcional(120),
   descripcion: opcional(300),
   estado: z.enum(["OPERATIVO", "DANADO", "RETIRADO"]),
+  /** Casilla «Pendiente de verificación»: el código existe pero falta confirmarlo físicamente. */
+  porVerificar: z.string().optional().transform((v) => v === "on" || v === "1"),
+  notaVerificacion: opcional(300),
 });
+
+/**
+ * Comprueba ANTES de guardar que los códigos no pertenezcan a otro componente, para dar un
+ * mensaje que indique dónde está registrado. La base de datos lo garantiza igualmente
+ * (índices únicos de código patrimonial y de número de serie).
+ */
+async function duplicadosComponente(
+  tx: Tx,
+  datos: { codigoPatrimonial: string | null; numeroSerie: string | null },
+  excluirId?: string,
+): Promise<Record<string, string>> {
+  const errores: Record<string, string> = {};
+  const donde = async (id: string) => {
+    const a = await tx.asignacionComponente.findFirst({ where: { componenteId: id, retiradoEn: null }, select: { estacion: { select: { codigo: true } } } });
+    return a ? ` (instalado en ${a.estacion.codigo})` : " (sin asignar)";
+  };
+  if (datos.codigoPatrimonial) {
+    const otro = await tx.componente.findFirst({ where: { codigoPatrimonial: datos.codigoPatrimonial, ...(excluirId ? { id: { not: excluirId } } : {}) }, select: { id: true } });
+    if (otro) errores.codigoPatrimonial = `El código ${datos.codigoPatrimonial} ya pertenece a otro componente${await donde(otro.id)}.`;
+    const equipo = await tx.estacion.findFirst({ where: { codigoPatrimonial: datos.codigoPatrimonial }, select: { codigo: true } });
+    // El código del CPU puede coincidir legítimamente con el de su caja; otro componente no.
+    if (!errores.codigoPatrimonial && equipo && !(await esCpuDe(tx, excluirId, equipo.codigo))) {
+      errores.codigoPatrimonial = `El código ${datos.codigoPatrimonial} es el código de inventario del equipo ${equipo.codigo}.`;
+    }
+  }
+  if (datos.numeroSerie) {
+    const otro = await tx.componente.findFirst({
+      where: { numeroSerie: { equals: datos.numeroSerie, mode: "insensitive" }, ...(excluirId ? { id: { not: excluirId } } : {}) },
+      select: { id: true },
+    });
+    if (otro) errores.numeroSerie = `Ese número de serie ya está registrado en otro componente${await donde(otro.id)}.`;
+  }
+  return errores;
+}
+
+/** true si el componente es el CPU instalado en el equipo indicado. */
+async function esCpuDe(tx: Tx, componenteId: string | undefined, equipo: string) {
+  if (!componenteId) return false;
+  const n = await tx.asignacionComponente.count({ where: { componenteId, retiradoEn: null, estacion: { codigo: equipo }, componente: { tipo: "CPU" } } });
+  return n > 0;
+}
+
+class ErrorDuplicado extends Error {
+  constructor(public errores: Record<string, string>) {
+    super("duplicado");
+  }
+}
 
 export async function editarComponente(
   _: EstadoFormulario,
@@ -379,12 +449,15 @@ export async function editarComponente(
       const anterior = await tx.componente.findUniqueOrThrow({
         where: { id },
       });
+      const dup = await duplicadosComponente(tx, datos, id);
+      if (Object.keys(dup).length) throw new ErrorDuplicado(dup);
 
       const actualizado = await tx.componente.update({
         where: { id },
         data: {
           ...datos,
           tipo,
+          actualizadoPorId: u.id,
         },
       });
 
@@ -423,9 +496,14 @@ export async function editarComponente(
       }
     });
   } catch (e) {
+    if (e instanceof ErrorDuplicado) {
+      return { error: "Código duplicado: no se guardó nada.", errores: e.errores, valores };
+    }
     if (esErrorUnico(e)) {
+      const campos = camposErrorUnico(e);
       return {
-        error: "El código patrimonial ya pertenece a otro componente.",
+        error: "Código duplicado: no se guardó nada.",
+        errores: campos.includes("serie") ? { numeroSerie: "Ese número de serie ya está registrado." } : { codigoPatrimonial: "El código patrimonial ya pertenece a otro componente." },
         valores,
       };
     }
@@ -443,7 +521,7 @@ export async function editarComponente(
 
   return {
     ok: true,
-    mensaje: "Componente actualizado correctamente.",
+    mensaje: "Cambios guardados. Los indicadores del inventario ya se actualizaron.",
   };
 }
 
@@ -647,4 +725,39 @@ export async function importarCaptura(
       ? "Captura importada. Se detectaron cambios de hardware."
       : "Captura importada correctamente.",
   };
+}
+
+const estadoOperativoSchema = z.object({
+  estacionId: z.string().uuid(),
+  estado: z.enum(["OPERATIVA", "FALLA", "MANTENIMIENTO", "BAJA"]),
+  motivo: z.string().trim().min(3, "Indica el motivo del cambio (mínimo 3 caracteres).").max(300),
+});
+
+/**
+ * Administrador: cambia el estado OPERATIVO de una computadora (operativa, con falla, en
+ * mantenimiento o fuera de servicio) sin tocar su inventario ni su ubicación. Queda auditado.
+ * Una computadora fuera de operación no admite nuevos usos (lo valida el control de uso).
+ */
+export async function cambiarEstadoOperativo(_: EstadoFormulario, form: FormData): Promise<EstadoFormulario> {
+  const u = await exigirAdmin();
+  const v = estadoOperativoSchema.safeParse(Object.fromEntries(form));
+  if (!v.success) return { error: v.error.issues[0]?.message ?? "Datos no válidos." };
+  const { estacionId, estado, motivo } = v.data;
+  const r = await conContexto({ usuarioId: u.id }, async (tx): Promise<EstadoFormulario> => {
+    const e = await tx.estacion.findUnique({ where: { id: estacionId }, select: { estado: true, codigo: true, _count: { select: { sesionesUso: { where: { finEn: null } } } } } });
+    if (!e) return { error: "El equipo no existe." };
+    if (e.estado === estado) return { error: "El equipo ya tiene ese estado." };
+    if (estado !== "OPERATIVA" && e._count.sesionesUso > 0) {
+      return { error: "La computadora está en uso: primero cierra la sesión de uso desde el mapa." };
+    }
+    await tx.estacion.update({ where: { id: estacionId }, data: { estado } });
+    await auditar(tx, { usuarioId: u.id, accion: "ESTADO_OPERATIVO_CAMBIADO", entidad: "estacion", entidadId: estacionId, detalles: { antes: e.estado, despues: estado, motivo } });
+    return { ok: true, mensaje: estado === "OPERATIVA" ? `${e.codigo} volvió a estar operativa.` : `Estado de ${e.codigo} actualizado.` };
+  });
+  if (r.ok) {
+    revalidatePath("/inventario", "layout");
+    revalidatePath("/laboratorio");
+    revalidatePath("/");
+  }
+  return r;
 }

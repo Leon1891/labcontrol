@@ -32,9 +32,8 @@ export async function GET(req: NextRequest) {
       e.codigoPatrimonial ?? "",
       ESTADO_ADMIN[e.estado] ?? e.estado,
       e.esExterna ? "Fuera del laboratorio" : pos ? `${pos.codigo} · ${pos.area.nombre}` : "Sin ubicación",
-      e.esSintetica ? "Sí" : "No",
     ];
-    if (e.asignaciones.length === 0) filas.push([...base, "", "", "", "", "", "", "", e.notas ?? ""]);
+    if (e.asignaciones.length === 0) filas.push([...base, "", "", "", "", "", "", "", "", e.notas ?? ""]);
     for (const { componente: c } of e.asignaciones) {
       filas.push([
         ...base,
@@ -43,14 +42,15 @@ export async function GET(req: NextRequest) {
         c.codigoPatrimonial ?? "",
         c.numeroSerie ?? "",
         c.numeroParte ?? "",
-        c.pendiente ? "Sí" : "No",
+        c.pendiente ? "Pendiente de registrar" : c.porVerificar ? "Pendiente de verificación" : "Registrado",
         c.notaPendiente ?? "",
+        c.notaVerificacion ?? "",
         e.notas ?? "",
       ]);
     }
   }
   const csv = generarCsv(
-    ["equipo", "numero_caja", "area", "codigo_inventario_equipo", "estado", "ubicacion", "demostracion", "componente", "descripcion", "codigo_inventario", "numero_serie", "numero_parte", "pendiente", "nota_pendiente", "observaciones"],
+    ["equipo", "numero_caja", "area", "codigo_inventario_equipo", "estado", "ubicacion", "componente", "descripcion", "codigo_inventario", "numero_serie", "numero_parte", "estado_registro", "nota_pendiente", "nota_verificacion", "observaciones"],
     filas,
   );
   const hoy = new Date().toISOString().slice(0, 10);

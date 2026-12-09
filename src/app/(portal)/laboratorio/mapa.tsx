@@ -290,8 +290,13 @@ function DetalleEstacion({ e }: { e: EstacionMapa }) {
       <dd>{e.incidenciasAbiertas === 0 ? "Ninguna abierta" : `${e.incidenciasAbiertas} sin resolver`}</dd>
       {e.componentesPendientes > 0 && (
         <>
-          <dt className="text-sutil">Pendientes</dt>
-          <dd>{e.componentesPendientes} componente(s) por completar</dd>
+          <dt className="text-sutil">Inventario</dt>
+          <dd>
+            <Link href={`/inventario/pendientes?q=${encodeURIComponent(e.codigo)}`} className="text-falla-tinta hover:underline">
+              {e.componentesPendientes} código(s) pendiente(s) de registrar o verificar
+            </Link>
+            <span className="block text-[10.5px] text-sutil">No impide usar la computadora.</span>
+          </dd>
         </>
       )}
       <dd className="col-span-2 mt-1">

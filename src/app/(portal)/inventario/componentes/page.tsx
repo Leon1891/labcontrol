@@ -4,7 +4,7 @@ import { ArrowLeft, Search } from "lucide-react";
 import { requerirPersonal } from "@/lib/auth/sesion";
 import { listarComponentes, opcionesEstaciones } from "@/lib/consultas";
 import { TIPO_COMPONENTE } from "@/lib/estado";
-import { Encabezado, Insignia, Vacio } from "@/components/ui";
+import { CodigoComponente, Encabezado, EstadoRegistro, Insignia, Vacio } from "@/components/ui";
 import type {
   EstadoComponente,
   TipoComponente,
@@ -233,11 +233,12 @@ export default async function PaginaComponentes({
                 >
                   <td className="font-medium sm:px-4 sm:py-2.5">
                     {TIPO_COMPONENTE[c.tipo]}{" "}
-                    {c.esSintetico && <Insignia>Demo</Insignia>}
+                    {c.esSintetico && <Insignia>Demo</Insignia>}{" "}
+                    <EstadoRegistro pendiente={c.pendiente} porVerificar={c.porVerificar} />
                   </td>
 
                   <td className="text-right font-mono text-xs sm:px-4 sm:py-2.5 sm:text-left">
-                    {c.codigoPatrimonial ?? "—"}
+                    <CodigoComponente {...c} />
                   </td>
 
                   <td className="text-xs text-tenue sm:px-4 sm:py-2.5">

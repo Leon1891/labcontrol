@@ -100,7 +100,7 @@ async function leerEquipos(tx: Tx, u: UsuarioActual): Promise<EstacionMapa[]> {
     include: {
       sesionesUso: { where: { finEn: null }, select: { id: true, usuarioId: true } },
       ubicaciones: { where: { hasta: null }, select: { posicion: { select: { id: true, codigo: true, posX: true, posY: true } } } },
-      asignaciones: { where: { retiradoEn: null, componente: { pendiente: true } }, select: { id: true } },
+      asignaciones: { where: { retiradoEn: null, componente: { OR: [{ pendiente: true }, { porVerificar: true }] } }, select: { id: true } },
       _count: { select: { incidencias: { where: { estado: { not: "RESUELTA" } } } } },
     },
   });
@@ -230,10 +230,10 @@ function condicionInventario(f: FiltroInventario): Prisma.EstacionWhereInput {
   const y: Prisma.EstacionWhereInput[] = [];
   if (f.estado && f.estado !== "TODOS") y.push({ estado: f.estado });
   if (f.categoria && f.categoria !== "TODAS") y.push({ categoria: f.categoria, esExterna: false });
-  if (f.pendientes) y.push({ asignaciones: { some: { retiradoEn: null, componente: { pendiente: true } } } });
+  if (f.pendientes) y.push({ asignaciones: { some: { retiradoEn: null, componente: { OR: [{ pendiente: true }, { porVerificar: true }] } } } });
   if (f.sinUbicacion) y.push({ esExterna: false, estado: { not: "BAJA" }, ubicaciones: { none: { hasta: null } } });
   if (q) {
-    const n = /^d{1,4}$/.test(q) ? Number(q) : null;
+    const n = /^\d{1,4}$/.test(q) ? Number(q) : null;
     const comp = { contains: q, mode: "insensitive" as const };
     y.push({
       OR: [
@@ -260,7 +260,7 @@ export async function listarEstaciones(u: UsuarioActual, f: FiltroInventario) {
             incidencias: { where: { estado: { not: "RESUELTA" } } },
           },
         },
-        asignaciones: { where: { retiradoEn: null, componente: { pendiente: true } }, select: { id: true } },
+        asignaciones: { where: { retiradoEn: null, componente: { OR: [{ pendiente: true }, { porVerificar: true }] } }, select: { id: true } },
         ubicaciones: { where: { hasta: null }, select: { posicion: { select: { codigo: true } } } },
         capturas: { orderBy: { capturadaEn: "desc" }, take: 1, select: { capturadaEn: true, procesador: true, ramTotalBytes: true } },
         sesionesUso: { where: { finEn: null }, select: { id: true } },
@@ -289,7 +289,7 @@ export async function inventarioParaExportar(u: UsuarioActual, f: FiltroInventar
         asignaciones: {
           where: { retiradoEn: null },
           orderBy: { componente: { tipo: "asc" } },
-          select: { componente: { select: { tipo: true, descripcion: true, codigoPatrimonial: true, numeroSerie: true, numeroParte: true, estado: true, pendiente: true, notaPendiente: true } } },
+          select: { componente: { select: { tipo: true, descripcion: true, codigoPatrimonial: true, numeroSerie: true, numeroParte: true, estado: true, pendiente: true, notaPendiente: true, porVerificar: true, notaVerificacion: true } } },
         },
       },
     }),

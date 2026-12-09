@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, History, LayoutDashboard, Map, Package, ShieldCheck } from "lucide-react";
+import { BarChart3, History, LayoutDashboard, Map, Package, ShieldCheck, Wrench } from "lucide-react";
 
 const ENLACES = [
   { href: "/", etiqueta: "Inicio", icono: LayoutDashboard },
   { href: "/laboratorio", etiqueta: "Laboratorio", icono: Map },
   { href: "/inventario", etiqueta: "Inventario", icono: Package },
   { href: "/historial", etiqueta: "Historial", icono: History },
+  // En el teléfono se llega desde Inicio y desde la ficha de cada equipo.
+  { href: "/incidencias", etiqueta: "Incidencias", icono: Wrench, soloEscritorio: true },
     // ACC-09. En el teléfono se llega desde Historial (la barra inferior tiene 5 espacios).
   { href: "/reportes/uso", etiqueta: "Reportes", icono: BarChart3, soloEscritorio: true },
   { href: "/administracion", etiqueta: "Administración", icono: ShieldCheck, soloAdmin: true },
