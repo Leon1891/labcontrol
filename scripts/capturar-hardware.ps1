@@ -20,7 +20,8 @@
   Autorización temporal generada desde la ficha técnica de la estación.
 
 .PARAMETER Salida
-  Ruta del archivo JSON a generar. Por defecto, en la carpeta actual.
+  Ruta del archivo JSON a generar. Por defecto, en Documentos\LabControl\capturas
+  (así funciona desde cualquier carpeta, incluso C:\Windows\System32).
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\capturar-hardware.ps1
@@ -29,6 +30,11 @@
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\capturar-hardware.ps1 -Servidor http://localhost:3000 -Token XXXX
   Genera el JSON y lo envía a LabControl.
+
+.EXAMPLE
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Invoke-RestMethod http://SERVIDOR:3000/api/capturas/script))) -Servidor http://SERVIDOR:3000 -Token XXXX"
+  Descarga el script desde LabControl y lo ejecuta sin copiar archivos ni cambiar de carpeta
+  (es el comando que muestra la ficha técnica).
 #>
 [CmdletBinding()]
 param(
@@ -195,7 +201,9 @@ $json = $captura | ConvertTo-Json -Depth 6
 
 if (-not $Salida) {
   $nombreArchivo = 'captura-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.captura.json'
-  $Salida = Join-Path (Get-Location) $nombreArchivo
+  $carpeta = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'LabControl\capturas'
+  New-Item -ItemType Directory -Force -Path $carpeta | Out-Null
+  $Salida = Join-Path $carpeta $nombreArchivo
 }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText($Salida, $json, $utf8)

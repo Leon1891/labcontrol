@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { Check, Copy, FileUp, KeyRound, Link2, Loader2 } from "lucide-react";
-import { asignarComponente, cambiarEstadoOperativo, generarTokenCaptura, importarCaptura, type EstadoFormulario } from "@/app/acciones/inventario";
+import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Check, CircleCheck, Copy, FileUp, KeyRound, Link2, Loader2, TriangleAlert, Wand2 } from "lucide-react";
+import { aplicarCaptura, asignarComponente, cambiarEstadoOperativo, generarTokenCaptura, importarCaptura, type EstadoFormulario } from "@/app/acciones/inventario";
 import type { EstadoAccion } from "@/app/acciones/laboratorio";
 import { reportarFallaFicha } from "@/app/acciones/incidencias";
 
@@ -15,12 +16,25 @@ function Resultado({ estado }: { estado: EstadoFormulario }) {
   );
 }
 
-export function PanelCaptura({ estacionId, servidor }: { estacionId: string; servidor: string }) {
+export function PanelCaptura({ estacionId, servidor, ultimaCaptura }: { estacionId: string; servidor: string; ultimaCaptura: string | null }) {
   const [token, generar, generando] = useActionState<EstadoFormulario, FormData>(generarTokenCaptura, {});
   const [imp, importar, importando] = useActionState<EstadoFormulario, FormData>(importarCaptura, {});
   const [copiado, setCopiado] = useState(false);
+  const router = useRouter();
+  // Captura vigente cuando se abrió la ficha: si cambia mientras hay una autorización activa,
+  // es la que acaba de enviar el script.
+  const [inicial] = useState(ultimaCaptura);
+  const recibida = Boolean(token.token) && ultimaCaptura !== inicial;
+  useEffect(() => {
+    if (!token.token || recibida) return;
+    const fin = token.expira ? new Date(token.expira).getTime() : Date.now();
+    const t = setInterval(() => (Date.now() > fin ? clearInterval(t) : router.refresh()), 4000);
+    return () => clearInterval(t);
+  }, [token.token, token.expira, recibida, router]);
   const comando = token.token
-    ? `powershell -NoProfile -ExecutionPolicy Bypass -File .\\capturar-hardware.ps1 -Servidor ${servidor} -Token ${token.token}`
+    ? // Descarga el script desde LabControl y lo ejecuta: funciona desde cualquier carpeta y sin copiar archivos.
+      // Valores entre comillas simples: un token puede empezar con «-» y confundirse con un parámetro.
+      `powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Invoke-RestMethod '${servidor}/api/capturas/script'))) -Servidor '${servidor}' -Token '${token.token}'"`
     : "";
 
   return (
@@ -32,9 +46,15 @@ export function PanelCaptura({ estacionId, servidor }: { estacionId: string; ser
           {generando ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <KeyRound className="size-4" aria-hidden />} Iniciar captura
         </button>
       </form>
-      {token.token && (
+      {recibida && (
+        <p role="status" className="flex items-start gap-2 rounded-xl bg-disponible-fondo p-3 text-sm text-disponible-tinta">
+          <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>Captura recibida: los datos aparecen en «Especificaciones técnicas». Si hay datos nuevos para la ficha, pulse <b className="font-semibold">Asignar al equipo</b>.</span>
+        </p>
+      )}
+      {token.token && !recibida && (
         <div className="rounded-xl border border-borde bg-niebla p-3">
-          <p className="mb-2 text-xs text-tenue">Ejecute en PowerShell, en la carpeta donde está el script. Vence a las {new Date(token.expira!).toLocaleTimeString("es-HN", { timeZone: "America/Tegucigalpa", hour: "2-digit", minute: "2-digit" })}.</p>
+          <p className="mb-2 text-xs text-tenue">Copie el comando y péguelo en PowerShell en la computadora que desea inventariar, desde cualquier carpeta: descarga el script desde LabControl. Vence a las {new Date(token.expira!).toLocaleTimeString("es-HN", { timeZone: "America/Tegucigalpa", hour: "2-digit", minute: "2-digit" })}.</p>
           <code className="block break-all rounded-lg bg-white p-2.5 font-mono text-[11.5px] leading-relaxed text-tinta">{comando}</code>
           <button
             type="button"
@@ -47,7 +67,7 @@ export function PanelCaptura({ estacionId, servidor }: { estacionId: string; ser
           >
             {copiado ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />} {copiado ? "Copiado" : "Copiar comando"}
           </button>
-          <p className="mt-2 text-[11px] text-sutil">La autorización no se volverá a mostrar. Recargue la página después de ejecutar el script.</p>
+          <p className="mt-2 flex items-center gap-1.5 text-[11px] text-sutil"><Loader2 className="size-3 animate-spin" aria-hidden /> Esperando la captura: esta ficha se actualizará sola al recibirla. La autorización no se volverá a mostrar.</p>
         </div>
       )}
       <form action={importar} className="border-t border-borde pt-4">
@@ -136,6 +156,47 @@ export function FormEstadoOperativo({ estacionId, estado }: { estacionId: string
       {(r.error || r.mensaje) && <p role={r.error ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-xs ${r.error ? "bg-ocupada-fondo text-ocupada-tinta" : "bg-disponible-fondo text-disponible-tinta"}`}>{r.error ?? r.mensaje}</p>}
       <button className="boton-secundario" disabled={guardando}>{guardando ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null} Guardar estado</button>
       <p className="text-[11px] text-sutil">Independiente del inventario: un equipo con códigos pendientes puede estar operativo.</p>
+    </form>
+  );
+}
+
+export type CambioVisible = { etiqueta: string; actual: string; nuevo: string };
+
+/** Asigna a la ficha del equipo los datos de identificación detectados por la última captura. */
+export function AplicarCaptura({ estacionId, capturaId, cambios, conflictoSerie }: { estacionId: string; capturaId: string; cambios: CambioVisible[]; conflictoSerie: boolean }) {
+  const [estado, accion, aplicando] = useActionState<EstadoFormulario, FormData>(aplicarCaptura, {});
+  if (conflictoSerie) {
+    return (
+      <p role="alert" className="flex items-start gap-2 rounded-xl bg-falla-fondo p-3 text-sm text-falla-tinta">
+        <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <span>El número de serie detectado no coincide con el registrado para este equipo: la captura podría ser de otra computadora. No se asignará automáticamente; verifíquelo y, si corresponde, corríjalo desde «Editar».</span>
+      </p>
+    );
+  }
+  if (cambios.length === 0) {
+    return estado.mensaje ? <Resultado estado={estado} /> : (
+      <p className="flex items-center gap-2 text-xs text-sutil"><CircleCheck className="size-3.5 text-disponible-tinta" aria-hidden /> La ficha del equipo coincide con la última captura.</p>
+    );
+  }
+  return (
+    <form action={accion} className="rounded-xl border border-institucional/25 bg-institucional-50/60 p-3.5">
+      <input type="hidden" name="estacionId" value={estacionId} />
+      <input type="hidden" name="capturaId" value={capturaId} />
+      <p className="mb-2 text-sm font-medium text-tinta">Datos detectados que aún no están en la ficha del equipo</p>
+      <ul className="mb-3 grid gap-1 text-xs">
+        {cambios.map((c) => (
+          <li key={c.etiqueta} className="flex flex-wrap items-center gap-1.5">
+            <span className="w-32 shrink-0 text-tenue">{c.etiqueta}</span>
+            <span className="text-sutil line-through decoration-sutil/50">{c.actual}</span>
+            <ArrowRight className="size-3 text-sutil" aria-hidden />
+            <span className="font-medium text-tinta">{c.nuevo}</span>
+          </li>
+        ))}
+      </ul>
+      <button className="boton-primario" disabled={aplicando}>
+        {aplicando ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Wand2 className="size-4" aria-hidden />} Asignar al equipo
+      </button>
+      <Resultado estado={estado} />
     </form>
   );
 }
