@@ -22,7 +22,7 @@ export default async function PaginaAcceso() {
           <p className="mt-0.5 text-xs text-sutil">Ingeniería en Sistemas — UNAH Comayagua</p>
         </div>
         <div className="tarjeta p-6 sm:p-7">
-        <FormularioAcceso dominios={env().DOMINIOS_DOCENTES} />
+        <FormularioAcceso dominios={env().DOMINIOS_DOCENTES} modoPresentacion={env().ADMIN_CORREO_PRESENTACION !== ""} />
         </div>
         <p className="mt-6 text-center text-xs leading-relaxed text-sutil">
           Acceso exclusivo para personal docente autorizado por la jefatura de departamento.

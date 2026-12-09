@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { correoInstitucionalSchema, mensajeDominioDocente } from "@/lib/correo";
+import { esCorreoDeDominios, mensajeDominioDocente, normalizarCorreo } from "@/lib/correo";
 import { env } from "@/lib/env";
 import { permitirSolicitud } from "@/lib/limite";
 import { OTP_VENTANA_MS } from "@/lib/auth/otp";
@@ -15,7 +15,19 @@ export type EstadoAcceso = { paso: "correo" | "codigo"; correo?: string; mensaje
 const MENSAJE_NEUTRO =
   "Si el correo está autorizado, recibirás un código de 6 dígitos. Revisa tu bandeja de entrada.";
 
-const correoDocente = () => correoInstitucionalSchema(env().DOMINIOS_DOCENTES, mensajeDominioDocente(env().DOMINIOS_DOCENTES));
+/**
+ * Correo docente institucional o, si el modo presentación está activo, el correo exacto de la
+ * cuenta de presentación (ADMIN_CORREO_PRESENTACION). La base de datos aplica la misma regla.
+ */
+const correoDocente = () => {
+  const mensaje = mensajeDominioDocente(env().DOMINIOS_DOCENTES);
+  const presentacion = env().ADMIN_CORREO_PRESENTACION;
+  return z
+    .string({ error: mensaje })
+    .max(254, mensaje)
+    .transform(normalizarCorreo)
+    .refine((v) => esCorreoDeDominios(v, env().DOMINIOS_DOCENTES) || (presentacion !== "" && v === presentacion), mensaje);
+};
 
 /**
  * Paso 1: solicitar código. La respuesta es idéntica para correos autorizados y no

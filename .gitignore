@@ -50,3 +50,6 @@ npm-debug.log*
 # Excepción: archivos sintéticos de prueba explícitos
 !docs/recursos/*sintetico*.xlsx
 !tests/**/*sintetico*.xlsx
+
+# Estado del lanzador local (PID y registros del servidor)
+/.labcontrol/
