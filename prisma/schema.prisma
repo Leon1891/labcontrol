@@ -74,6 +74,13 @@ enum EstadoIncidencia {
   RESUELTA
 }
 
+/// Qué registra una fila de la línea de tiempo de una incidencia (INV-07).
+enum TipoEventoIncidencia {
+  ESTADO
+  COMENTARIO
+  ASIGNACION
+}
+
 model Usuario {
   id         String    @id @default(uuid()) @db.Uuid
   correo     String    @unique @db.VarChar(254)
@@ -87,7 +94,9 @@ model Usuario {
   codigosOtp          CodigoOtp[]
   sesionesLaboratorio SesionLaboratorio[]
   sesionesUso         SesionUso[]             @relation("UsuarioUso")
-  incidencias         Incidencia[]
+  incidenciasReportadas Incidencia[]       @relation("IncidenciaReportadaPor")
+  incidenciasAsignadas  Incidencia[]       @relation("IncidenciaAsignadaA")
+  eventosIncidencia     IncidenciaEvento[]
   mantenimientos      Mantenimiento[]
   asignaciones        AsignacionComponente[]
   tokensCaptura       TokenCaptura[]
@@ -394,26 +403,51 @@ model SesionUso {
   @@map("sesiones_uso")
 }
 
+/// Incidencia de una estación. Ciclo: ABIERTA → EN_PROCESO → RESUELTA (docs/CONTRATOS.md §5).
 model Incidencia {
   id             String           @id @default(uuid()) @db.Uuid
   estacionId     String           @map("estacion_id") @db.Uuid
   reportadaPorId String           @map("reportada_por_id") @db.Uuid
+  asignadaAId    String?          @map("asignada_a_id") @db.Uuid
   descripcion    String           @db.VarChar(1000)
   estado         EstadoIncidencia @default(ABIERTA)
   creadaEn       DateTime         @default(now()) @map("creada_en") @db.Timestamptz(6)
+  actualizadaEn  DateTime         @default(now()) @updatedAt @map("actualizada_en") @db.Timestamptz(6)
   resueltaEn     DateTime?        @map("resuelta_en") @db.Timestamptz(6)
   /// Componente afectado (opcional).
   componenteId   String?          @map("componente_id") @db.Uuid
   /// Solución aplicada al resolver.
   solucion       String?          @db.VarChar(1000)
 
-  componente     Componente?     @relation(fields: [componenteId], references: [id], onDelete: SetNull)
-  estacion       Estacion        @relation(fields: [estacionId], references: [id], onDelete: Restrict)
-  reportadaPor   Usuario         @relation(fields: [reportadaPorId], references: [id], onDelete: Restrict)
+  componente     Componente?        @relation(fields: [componenteId], references: [id], onDelete: SetNull)
+  estacion       Estacion           @relation(fields: [estacionId], references: [id], onDelete: Restrict)
+  reportadaPor   Usuario            @relation("IncidenciaReportadaPor", fields: [reportadaPorId], references: [id], onDelete: Restrict)
+  asignadaA      Usuario?           @relation("IncidenciaAsignadaA", fields: [asignadaAId], references: [id], onDelete: SetNull)
   mantenimientos Mantenimiento[]
+  eventos        IncidenciaEvento[]
 
   @@index([estacionId, estado])
+  @@index([estado, creadaEn])
   @@map("incidencias")
+}
+
+/// Línea de tiempo de una incidencia: cambios de estado, comentarios y asignaciones.
+/// Inmutable (sin UPDATE ni DELETE para la aplicación). El reporte inicial se deriva de la propia incidencia.
+model IncidenciaEvento {
+  id             String               @id @default(uuid()) @db.Uuid
+  incidenciaId   String               @map("incidencia_id") @db.Uuid
+  usuarioId      String?              @map("usuario_id") @db.Uuid
+  tipo           TipoEventoIncidencia
+  estadoAnterior EstadoIncidencia?    @map("estado_anterior")
+  estadoNuevo    EstadoIncidencia?    @map("estado_nuevo")
+  comentario     String?              @db.VarChar(1000)
+  creadoEn       DateTime             @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  incidencia Incidencia @relation(fields: [incidenciaId], references: [id], onDelete: Cascade)
+  usuario    Usuario?   @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([incidenciaId, creadoEn])
+  @@map("incidencias_eventos")
 }
 
 model Mantenimiento {

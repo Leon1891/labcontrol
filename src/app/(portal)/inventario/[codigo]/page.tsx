@@ -9,11 +9,10 @@ import { ESTADO_ADMIN, estadoVisual, TIPO_COMPONENTE } from "@/lib/estado";
 import { capacidad, enmascarar, fecha, fechaHora, texto } from "@/lib/formato";
 import { env } from "@/lib/env";
 import { retirarComponente } from "@/app/acciones/inventario";
-import { atenderIncidencia, resolverIncidencia } from "@/app/acciones/laboratorio";
+import { ESTADO_INCIDENCIA } from "@/lib/incidencias";
 import { ChipEstado, Dato, Insignia, Vacio } from "@/components/ui";
 import { FormAsignar, FormFalla, PanelCaptura } from "./paneles";
 
-const ESTADO_INCIDENCIA = { ABIERTA: "Abierta", EN_PROCESO: "En proceso", RESUELTA: "Resuelta" } as const;
 
 const MOVIMIENTO = { ASIGNACION: "Asignación", TRASLADO: "Traslado", INTERCAMBIO: "Intercambio", RETIRO: "Retiro" } as const;
 
@@ -236,21 +235,7 @@ export default async function FichaTecnica({ params, searchParams }: PageProps<"
                     )}
                     <p className="text-sutil">{fechaHora(i.creadaEn)} · {nombre(i.reportadaPorId)}{i.resueltaEn ? ` · resuelta ${fechaHora(i.resueltaEn)}` : ""}</p>
                     {i.solucion && <p className="mt-1 text-tinta"><span className="font-medium">Solución:</span> {i.solucion}</p>}
-                    {i.estado !== "RESUELTA" && (
-                      <div className="mt-2 grid gap-1.5">
-                        {i.estado === "ABIERTA" && (
-                          <form action={atenderIncidencia}>
-                            <input type="hidden" name="incidenciaId" value={i.id} />
-                            <button className="boton-fantasma px-2 py-1 text-xs">Marcar en proceso</button>
-                          </form>
-                        )}
-                        <form action={resolverIncidencia} className="flex gap-1.5">
-                          <input type="hidden" name="incidenciaId" value={i.id} />
-                          <input name="detalle" required minLength={3} maxLength={1000} className="campo px-2.5 py-1.5 text-xs" placeholder="Solución aplicada" aria-label="Solución aplicada" />
-                          <button className="boton-secundario shrink-0 px-2.5 py-1.5 text-xs">Resolver</button>
-                        </form>
-                      </div>
-                    )}
+                    <Link href={`/incidencias/${i.id}`} className="mt-1.5 inline-block font-medium text-institucional hover:underline">Ver seguimiento y gestionar</Link>
                   </li>
                 ))}
                 {e.mantenimientos.map((m) => (

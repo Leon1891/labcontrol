@@ -8,7 +8,8 @@ import { MAPA } from "@/lib/mapa";
 import { ESTADO_VISUAL, type EstadoVisual } from "@/lib/estado";
 import type { EstacionMapa, PosicionMapa } from "@/lib/consultas";
 import { PlanoBase, PosicionVacia } from "./plano";
-import { liberarEstacion, registrarEntrada, registrarSalida, reportarFalla, usarEstaciones, type EstadoAccion } from "@/app/acciones/laboratorio";
+import { liberarEstacion, registrarEntrada, registrarSalida, usarEstaciones, type EstadoAccion } from "@/app/acciones/laboratorio";
+import { reportarFalla } from "@/app/acciones/incidencias";
 
 const RELLENO: Record<EstadoVisual, { fondo: string; borde: string; texto: string }> = {
   disponible: { fondo: "#E9F6EE", borde: "#9BD3AE", texto: "#2F6B45" },

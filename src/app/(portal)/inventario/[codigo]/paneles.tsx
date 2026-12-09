@@ -3,7 +3,8 @@
 import { useActionState, useState } from "react";
 import { Check, Copy, FileUp, KeyRound, Link2, Loader2 } from "lucide-react";
 import { asignarComponente, generarTokenCaptura, importarCaptura, type EstadoFormulario } from "@/app/acciones/inventario";
-import { reportarFallaFicha, type EstadoAccion } from "@/app/acciones/laboratorio";
+import type { EstadoAccion } from "@/app/acciones/laboratorio";
+import { reportarFallaFicha } from "@/app/acciones/incidencias";
 
 function Resultado({ estado }: { estado: EstadoFormulario }) {
   if (!estado.error && !estado.mensaje) return null;
