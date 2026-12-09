@@ -29,6 +29,9 @@ export type ComponentePlan = {
   numeroParte: string | null;
   pendiente: boolean;
   notaPendiente: string | null;
+  /** Tiene código, pero el análisis encontró motivos para confirmarlo físicamente. */
+  porVerificar: boolean;
+  notaVerificacion: string | null;
 };
 
 export type EquipoPlan = {
@@ -56,6 +59,7 @@ export type Analisis = {
     equiposPracticas: number;
     componentes: number;
     componentesPendientes: number;
+    componentesPorVerificar: number;
     sillas: number;
     errores: number;
     advertencias: number;
@@ -209,6 +213,8 @@ function componente(codigoEquipo: string, slot: string, tipo: TipoComp, columna:
     ...c,
     pendiente,
     notaPendiente: vacio ? notaVacio : c.numeroParte ? "Solo se conoce el número de parte (DP/N); confirmar código individual o serie." : null,
+    porVerificar: false,
+    notaVerificacion: null,
   };
 }
 
@@ -301,6 +307,12 @@ export function analizarInventario(hojas: Hoja[]): Analisis {
       const componentes = SLOTS_PRACTICAS.map((s) =>
         componente(id, s.slot, s.tipo, s.columna, s.descripcion, celda(s.columna), `${s.descripcion} sin código en el inventario de prácticas.`),
       );
+      // El libro no trae los códigos de cables de los equipos de prácticas (hoja «Verificación»:
+      // pendiente). El cable de poder queda como componente pendiente de registrar; los cables
+      // adicionales, cuya cantidad se desconoce, se agregan desde la ficha cuando se verifiquen.
+      componentes.push(
+        componente(id, "PODER", "CABLE_ALIMENTACION", "Cables y poder", "Cable de poder", "", "Código del cable de poder no incluido en el inventario de origen: registrar tras revisión física."),
+      );
       const cpu = componentes.find((c) => c.tipo === "CPU");
       const cables = celda("Cables y poder");
       const obs = [celda("Observaciones"), cables ? `Cables y poder: ${cables}.` : ""].filter(Boolean).join(" · ");
@@ -369,6 +381,8 @@ export function analizarInventario(hojas: Hoja[]): Analisis {
   const filasOrigen = ori ? ori.filas.filter((f) => f.some((c) => limpio(c))).length : 0;
   if (ori) hallazgos.push({ nivel: "info", hoja: ori.nombre, mensaje: `Hoja de origen conservada como trazabilidad (${filasOrigen} filas con datos); no se importa como registros.` });
 
+  marcarPorVerificar(equipos, hallazgos, verificacion);
+
   const componentes = equipos.flatMap((e) => e.componentes);
   return {
     equipos,
@@ -381,9 +395,50 @@ export function analizarInventario(hojas: Hoja[]): Analisis {
       equiposPracticas: equipos.filter((e) => e.categoria === "PRACTICAS").length,
       componentes: componentes.length,
       componentesPendientes: componentes.filter((c) => c.pendiente).length,
+      componentesPorVerificar: componentes.filter((c) => c.porVerificar).length,
       sillas: mobiliario.length,
       errores: hallazgos.filter((h) => h.nivel === "error").length,
       advertencias: hallazgos.filter((h) => h.nivel === "advertencia").length,
     },
   };
+}
+
+/**
+ * «Pendiente de verificación»: el código existe, pero el análisis advirtió una posible confusión
+ * de caracteres, un prefijo incompleto o un formato que la hoja «Verificación» pide confirmar.
+ * No se corrige nada: solo se marca para revisión física.
+ */
+function marcarPorVerificar(equipos: EquipoPlan[], hallazgos: Hallazgo[], verificacion: { encabezados: string[]; filas: string[][] }) {
+  const motivos = new Map<string, string[]>();
+  for (const h of hallazgos) {
+    if (h.nivel !== "advertencia" || !h.codigo) continue;
+    motivos.set(h.codigo, [...(motivos.get(h.codigo) ?? []), h.mensaje.replace(/ No se corrigió\.$/, "")]);
+  }
+  for (const e of equipos) {
+    for (const c of e.componentes) {
+      const codigo = c.codigoPatrimonial ?? c.numeroSerie;
+      const m = codigo ? motivos.get(codigo) : undefined;
+      if (m?.length) {
+        c.porVerificar = true;
+        c.notaVerificacion = [...new Set(m)].join(" ").slice(0, 300);
+      }
+    }
+  }
+  // Filas de tipo «Formato» de la hoja Verificación: el código se extrajo de un texto y hay que confirmar la etiqueta.
+  const iTipo = verificacion.encabezados.findIndex((x) => normalizarEncabezado(x) === normalizarEncabezado("Tipo"));
+  const iCaja = verificacion.encabezados.findIndex((x) => normalizarEncabezado(x) === normalizarEncabezado("Caja"));
+  const iElem = verificacion.encabezados.findIndex((x) => normalizarEncabezado(x) === normalizarEncabezado("Elemento"));
+  const iAccion = verificacion.encabezados.findIndex((x) => /acci/i.test(x));
+  if (iTipo < 0 || iCaja < 0 || iElem < 0) return;
+  for (const fila of verificacion.filas) {
+    if (normalizarEncabezado(fila[iTipo] ?? "") !== normalizarEncabezado("Formato")) continue;
+    const caja = /^\d+$/.test(fila[iCaja] ?? "") ? `CAJA-${fila[iCaja]}` : fila[iCaja];
+    const equipo = equipos.find((e) => e.codigo === caja);
+    const tipo = /cpu/i.test(fila[iElem] ?? "") ? "CPU" : null;
+    const c = equipo?.componentes.find((x) => x.tipo === tipo && (x.codigoPatrimonial || x.numeroSerie));
+    if (c) {
+      c.porVerificar = true;
+      c.notaVerificacion = `Hoja «Verificación»: ${fila[iAccion] ?? "confirmar etiqueta"}`.slice(0, 300);
+    }
+  }
 }

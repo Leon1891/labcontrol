@@ -90,20 +90,21 @@ model Usuario {
   creadoEn   DateTime  @default(now()) @map("creado_en") @db.Timestamptz(6)
   revocadoEn DateTime? @map("revocado_en") @db.Timestamptz(6)
 
-  sesionesAuth        SesionAuth[]
-  codigosOtp          CodigoOtp[]
-  sesionesLaboratorio SesionLaboratorio[]
-  sesionesUso         SesionUso[]             @relation("UsuarioUso")
-  incidenciasReportadas Incidencia[]       @relation("IncidenciaReportadaPor")
-  incidenciasAsignadas  Incidencia[]       @relation("IncidenciaAsignadaA")
-  eventosIncidencia     IncidenciaEvento[]
-  mantenimientos      Mantenimiento[]
-  asignaciones        AsignacionComponente[]
-  tokensCaptura       TokenCaptura[]
-  auditoria           Auditoria[]
-  ubicaciones         UbicacionEstacion[]
-  importaciones       ImportacionInventario[]
-  usosResponsable     SesionUso[]             @relation("ResponsableUso")
+  sesionesAuth            SesionAuth[]
+  codigosOtp              CodigoOtp[]
+  sesionesLaboratorio     SesionLaboratorio[]
+  sesionesUso             SesionUso[]             @relation("UsuarioUso")
+  incidenciasReportadas   Incidencia[]            @relation("IncidenciaReportadaPor")
+  incidenciasAsignadas    Incidencia[]            @relation("IncidenciaAsignadaA")
+  eventosIncidencia       IncidenciaEvento[]
+  mantenimientos          Mantenimiento[]
+  asignaciones            AsignacionComponente[]
+  tokensCaptura           TokenCaptura[]
+  auditoria               Auditoria[]
+  ubicaciones             UbicacionEstacion[]
+  importaciones           ImportacionInventario[]
+  usosResponsable         SesionUso[]             @relation("ResponsableUso")
+  componentesActualizados Componente[]            @relation("ComponenteActualizadoPor")
 
   @@map("usuarios")
 }
@@ -272,19 +273,28 @@ model Componente {
   detalles          Json?            @db.JsonB
   /// Número de parte del fabricante (DP/N): NO identifica una unidad, puede repetirse.
   numeroParte       String?          @map("numero_parte") @db.VarChar(60)
-  /// Falta completar o confirmar datos (p. ej. monitor sin código). No implica ausencia física.
+  /// «Pendiente de registrar»: no tiene código individual (ni patrimonial ni serie). Lo mantiene un
+  /// trigger de la BD a partir de los códigos; no implica ausencia física.
   pendiente         Boolean          @default(false)
   notaPendiente     String?          @map("nota_pendiente") @db.VarChar(300)
+  /// «Pendiente de verificación»: hay un código registrado cuya exactitud falta confirmar físicamente.
+  porVerificar      Boolean          @default(false) @map("por_verificar")
+  notaVerificacion  String?          @map("nota_verificacion") @db.VarChar(300)
+  /// Última persona que modificó el registro desde la interfaz (la auditoría guarda el detalle).
+  actualizadoPorId  String?          @map("actualizado_por_id") @db.Uuid
   /// Clave estable del importador (idempotencia), p. ej. "inv:CAJA-21:CABLE-2".
   claveImportacion  String?          @unique @map("clave_importacion") @db.VarChar(80)
   esSintetico       Boolean          @default(false) @map("es_sintetico")
   creadoEn          DateTime         @default(now()) @map("creado_en") @db.Timestamptz(6)
   actualizadoEn     DateTime         @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
 
-  asignaciones AsignacionComponente[]
-  incidencias  Incidencia[]
+  asignaciones   AsignacionComponente[]
+  incidencias    Incidencia[]
+  actualizadoPor Usuario?               @relation("ComponenteActualizadoPor", fields: [actualizadoPorId], references: [id], onDelete: SetNull)
 
   @@index([tipo])
+  @@index([pendiente])
+  @@index([porVerificar])
   @@map("componentes")
 }
 

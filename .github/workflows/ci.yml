@@ -54,13 +54,18 @@ jobs:
       - name: PostgreSQL 17 y buzón local
         run: docker compose up -d --wait
 
+      - name: Base de pruebas aislada
+        run: npm run db:crear -- labcontrol_pruebas
+
       - name: Migraciones
         run: npm run db:migrate
 
-      - name: Seed sintético (dos veces para comprobar idempotencia)
+      - name: Seed estructural y datos sintéticos de prueba (dos veces para comprobar idempotencia)
         run: |
           npm run db:seed
+          npm run db:seed:pruebas
           npm run db:seed
+          npm run db:seed:pruebas
 
       - name: Pruebas de Row Level Security
         run: npm run test:rls

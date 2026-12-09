@@ -12,7 +12,8 @@ export function informeMarkdown(a: Analisis, archivo: string, sha: string, r?: R
   l.push(fila(["Cajas (computadoras del laboratorio)", a.resumen.cajas]));
   l.push(fila(["Equipos de prácticas", a.resumen.equiposPracticas]));
   l.push(fila(["Componentes", a.resumen.componentes]));
-  l.push(fila(["Componentes pendientes de completar", a.resumen.componentesPendientes]));
+  l.push(fila(["Componentes pendientes de registrar (sin código)", a.resumen.componentesPendientes]));
+  l.push(fila(["Componentes pendientes de verificación (código por confirmar)", a.resumen.componentesPorVerificar]));
   l.push(fila(["Sillas", a.resumen.sillas]));
   l.push(fila(["Errores", a.resumen.errores]));
   l.push(fila(["Advertencias", a.resumen.advertencias]));
@@ -32,6 +33,8 @@ export function informeMarkdown(a: Analisis, archivo: string, sha: string, r?: R
   for (const e of a.equipos) l.push(fila([e.codigo, e.numeroCaja, e.codigoPatrimonial ?? "pendiente", e.componentes.length, e.componentes.filter((c) => c.pendiente).length, e.procedencia]));
   l.push("", `## Componentes pendientes de completar`, "", fila(["Equipo", "Componente", "Motivo"]), fila(["---", "---", "---"]));
   for (const e of a.equipos) for (const c of e.componentes.filter((x) => x.pendiente)) l.push(fila([e.codigo, c.descripcion, c.notaPendiente]));
+  l.push("", `## Componentes pendientes de verificación`, "", fila(["Equipo", "Componente", "Código", "Motivo"]), fila(["---", "---", "---", "---"]));
+  for (const e of a.equipos) for (const c of e.componentes.filter((x) => x.porVerificar)) l.push(fila([e.codigo, c.descripcion, c.codigoPatrimonial ?? c.numeroSerie, c.notaVerificacion]));
   l.push("", `## Hallazgos`, "", fila(["Nivel", "Hoja", "Fila", "Columna", "Código", "Mensaje"]), fila(["---", "---", "---:", "---", "---", "---"]));
   for (const h of a.hallazgos) l.push(fila([h.nivel, h.hoja, h.fila, h.columna, h.codigo, h.mensaje]));
   if (a.verificacion.filas.length) {

@@ -87,6 +87,8 @@ async function aplicarEquipo(tx: Tx, e: EquipoPlan, labId: string, usuarioId: st
           descripcion: c.descripcion,
           pendiente: c.pendiente,
           notaPendiente: c.notaPendiente,
+          porVerificar: c.porVerificar,
+          notaVerificacion: c.notaVerificacion,
           claveImportacion: c.clave,
           detalles: { columnaExcel: c.columna, equipo: e.codigo },
         },
