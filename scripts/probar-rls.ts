@@ -8,6 +8,9 @@
  */
 import "dotenv/config";
 import { Client } from "pg";
+import { exigirBaseDePruebas } from "./solo-pruebas";
+
+exigirBaseDePruebas();
 
 type Resultado = { prueba: string; ok: boolean; detalle: string };
 const resultados: Resultado[] = [];

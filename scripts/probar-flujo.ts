@@ -15,6 +15,10 @@ import { readFileSync, existsSync } from "node:fs";
 import { esCorreoDocente, esCorreoEstudiante, normalizarCorreo } from "../src/lib/correo";
 import { tokenRegistro } from "../src/lib/qr";
 import { capturaSchema } from "../src/lib/hardware";
+import { exigirBaseDePruebas } from "./solo-pruebas";
+
+// El servidor bajo prueba debe iniciarse con la misma DATABASE_URL de PRUEBAS.
+exigirBaseDePruebas(["DATABASE_URL"]);
 
 const BASE = process.env.APP_URL ?? "http://localhost:3000";
 const resultados: { prueba: string; ok: boolean; detalle: string }[] = [];

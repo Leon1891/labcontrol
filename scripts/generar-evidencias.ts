@@ -1,8 +1,8 @@
 /**
  * Genera capturas de pantalla REALES del sistema en ejecución para la entrega académica.
  * - Abre Microsoft Edge sin interfaz mediante el protocolo DevTools (sin dependencias extra).
- * - Crea una sesión real del administrador de demostración (misma tabla sesiones_auth que el
- *   flujo OTP) y la revoca al terminar.
+ * - Crea una sesión del primer administrador activo de la base de PRUEBAS (misma tabla
+ *   sesiones_auth que el flujo OTP) y la revoca al terminar. Nunca se ejecuta sobre la base real.
  * - Opcionalmente convierte salidas de consola (.txt) reales en imágenes.
  *
  * Uso: npx tsx scripts/generar-evidencias.ts <carpetaSalida> [archivo.txt=Título ...]
@@ -15,6 +15,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Client } from "pg";
 import { DURACION_ACCESO_S, firmarToken } from "../src/lib/auth/jwt";
+import { exigirBaseDePruebas } from "./solo-pruebas";
+
+// Las capturas se toman sobre una base de PRUEBAS (por ejemplo, la restauración del respaldo).
+exigirBaseDePruebas(["DATABASE_URL"]);
 
 const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
 const BASE = process.env.APP_URL ?? "http://localhost:3000";
@@ -90,9 +94,8 @@ async function crearSesionDemo() {
   await db.connect();
   await db.query("BEGIN");
   await db.query("SELECT set_config('lc.contexto','sistema',true)");
-  const correo = (process.env.ADMIN_CORREO_INICIAL ?? "jefatura.demo@unah.edu.hn").trim().toLowerCase();
-  const u = await db.query<{ id: string }>("SELECT id FROM usuarios WHERE correo = $1 AND activo", [correo]);
-  if (!u.rows[0]) throw new Error("No existe el administrador de demostración");
+  const u = await db.query<{ id: string }>("SELECT id FROM usuarios WHERE rol = 'ADMINISTRADOR' AND activo ORDER BY creado_en LIMIT 1");
+  if (!u.rows[0]) throw new Error("La base de pruebas no tiene un administrador activo (npm run admin:registrar).");
   const s = await db.query<{ id: string }>(
     "INSERT INTO sesiones_auth (id, usuario_id, expira_en, user_agent) VALUES (gen_random_uuid(), $1, now() + interval '20 minutes', 'generador-evidencias') RETURNING id",
     [u.rows[0].id],

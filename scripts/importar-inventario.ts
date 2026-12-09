@@ -47,8 +47,8 @@ async function main() {
         resultado = await prisma.$transaction(
           async (tx) => {
             await tx.$executeRaw`SELECT set_config('lc.contexto', 'mantenimiento', true)`;
-            const correo = (process.env.ADMIN_CORREO_INICIAL ?? "").trim().toLowerCase();
-            const admin = correo ? await tx.usuario.findUnique({ where: { correo }, select: { id: true } }) : null;
+            // Se atribuye al primer administrador activo; si aún no hay ninguno, queda sin usuario.
+            const admin = await tx.usuario.findFirst({ where: { rol: "ADMINISTRADOR", activo: true }, orderBy: { creadoEn: "asc" }, select: { id: true } });
             return aplicarImportacion(tx, analisis, { archivoNombre: nombre, archivoSha256: sha, usuarioId: admin?.id ?? null });
           },
           { timeout: 120_000 },

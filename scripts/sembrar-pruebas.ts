@@ -30,7 +30,7 @@ const COMPONENTES_BASE: { tipo: TipoComponente; sufijo: string; marca: string; m
 
 async function main() {
   const adminCorreo = normalizarCorreo("jefatura.demo@unah.edu.hn");
-  if (!esCorreoDocente(adminCorreo)) throw new Error("ADMIN_CORREO_INICIAL debe pertenecer al dominio @unah.edu.hn");
+  if (!esCorreoDocente(adminCorreo)) throw new Error("El administrador sintético de pruebas debe pertenecer al dominio @unah.edu.hn");
   const adminNombre = "Jefatura de Departamento (demo)";
 
   await prisma.$transaction(

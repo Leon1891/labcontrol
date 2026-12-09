@@ -14,6 +14,9 @@
  */
 import "dotenv/config";
 import { Client } from "pg";
+import { exigirBaseDePruebas } from "./solo-pruebas";
+
+exigirBaseDePruebas();
 
 const resultados: { prueba: string; ok: boolean; detalle: string }[] = [];
 const registrar = (prueba: string, ok: boolean, detalle = "") => resultados.push({ prueba, ok, detalle });
