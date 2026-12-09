@@ -66,6 +66,7 @@ docker/postgres/init    creación de roles de base de datos
 ### Estudiantes (ACC-03, ACC-04)
 
 `/registro` es pública, pero solo muestra el formulario con un token de QR vigente. `/qr/pantalla` (personal) muestra un QR que cambia cada `QR_VENTANA_SEGUNDOS`; el token es un HMAC de la ventana de tiempo (`src/lib/qr.ts`) y se acepta la ventana actual o la anterior. Opcionalmente se exige que la IP esté en `LAB_REDES_PERMITIDAS` (solo con `CONFIAR_PROXY=true`). El resto del flujo OTP es el mismo que el del personal (`src/lib/auth/flujo.ts`); la sesión de un estudiante dura 4 h.
+Mientras el estudiante no verifica su primer código, no existe su cuenta: el código queda asociado al correo (`codigos_otp.correo`) y la cuenta ESTUDIANTE se crea al verificarlo.
 
 ## Control de uso por rol (ACC-05, ACC-06)
 

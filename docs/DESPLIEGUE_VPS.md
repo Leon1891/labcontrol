@@ -88,6 +88,8 @@ LAB_REDES_PERMITIDAS=<red del laboratorio en CIDR, p. ej. 10.20.0.0/16, o vacío
 CONFIAR_PROXY=true   # obligatorio detrás de Nginx: los límites por IP usan X-Forwarded-For
 ```
 
+> **Importante:** no deje `CONFIAR_PROXY=false` en el VPS. Con `false` todas las solicitudes cuentan como un mismo cliente: el límite de 20 códigos por ventana se agota para todo el laboratorio y la restricción por red no funciona. Si cambia `DOMINIOS_DOCENTES` o `DOMINIOS_ESTUDIANTES`, cree también una migración que actualice los CHECK de dominio (ver `docs/SEGURIDAD.md`).
+
 ```bash
 npm ci
 npm run db:migrate

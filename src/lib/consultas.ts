@@ -52,11 +52,13 @@ const ctx = (u: UsuarioActual) => ({ usuarioId: u.id });
  * lc.nombres_usuarios (ACC-05): no abre la tabla usuarios. Para un estudiante devuelve un
  * mapa vacío y los demás se muestran como "Otro usuario".
  */
+
+
 async function nombres(tx: Tx, ids: (string | null | undefined)[]) {
   const unicos = [...new Set(ids.filter((x): x is string => Boolean(x)))];
   if (unicos.length === 0) return new Map<string, string>();
   const filas = await tx.$queryRaw<{ id: string; nombre: string }[]>`SELECT "id", "nombre" FROM lc.nombres_usuarios(${unicos}::uuid[])`;
-    return new Map(filas.map((f) => [f.id, f.nombre]));
+  return new Map(filas.map((f) => [f.id, f.nombre]));
 }
 
 /* ---------- ACC-06: cierre perezoso de usos abandonados ---------- */

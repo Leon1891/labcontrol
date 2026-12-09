@@ -106,3 +106,9 @@ Estas medidas **reducen** los registros desde fuera del laboratorio, pero no los
 - Las exportaciones CSV exigen sesión de personal (401 sin sesión, 403 para estudiantes), no se guardan en caché (`Cache-Control: private, no-store`) y neutralizan celdas que empiezan con `=`, `+`, `-`, `@`, tabulador o retorno para evitar inyección de fórmulas en Excel.
 - `Content-Security-Policy` restringe scripts, estilos, imágenes y formularios al propio sitio y prohíbe incrustar la aplicación en otros sitios (`frame-ancestors 'none'`).
 - Con `CONFIAR_PROXY=true` la IP se toma solo de la **última** entrada de `X-Forwarded-For` (la que agrega Nginx); nunca de `X-Real-IP` ni de entradas que envía el cliente.
+
+## Mejoras de la revisión del PR #34
+
+- **Cuenta del estudiante:** se crea solo al verificar el primer código. Antes de eso el código se guarda con el correo (`codigos_otp.correo`, CHECK `codigos_otp_titular` y `codigos_otp_correo_estudiantil`), así que escanear el QR y escribir correos ajenos no crea cuentas.
+- **Dominios fijos en la base de datos:** `DOMINIOS_DOCENTES` y `DOMINIOS_ESTUDIANTES` controlan la aplicación, pero los CHECK `usuarios_correo_segun_rol` y `codigos_otp_correo_estudiantil` tienen los dominios escritos. Cambiar los dominios exige, además del `.env`, **una migración nueva** que actualice esos CHECK (las migraciones aplicadas no se editan). Es una segunda línea de defensa intencional.
+- **`CONFIAR_PROXY` en el VPS:** detrás de Nginx debe ser `true`. Con `false` la aplicación no puede distinguir clientes: todas las solicitudes comparten el mismo límite (20 códigos por ventana para todo el laboratorio) y `LAB_REDES_PERMITIDAS` no se aplica.
