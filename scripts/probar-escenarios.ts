@@ -283,18 +283,34 @@ async function main() {
   registrar(18, "Gestionar el inventario de sillas", sillas.length >= analisis.mobiliario.length && e18.count === 0 && a18 === 1, `${sillas.length} sillas · ingeniero no modifica · administrador sí`);
 
   // 19. Actualizar después el código de un monitor (y que una reimportación no lo revierta)
-  const monitor = await como(admin, (tx) =>
-    tx.componente.findFirst({ where: { tipo: "MONITOR", pendiente: true, claveImportacion: { not: null } }, select: { id: true, claveImportacion: true } }),
+  // Repetible: si una ejecución anterior ya completó el monitor (código ESC-MON-…), se vuelve a dejar
+  // pendiente antes de probar, y al terminar se restaura su estado anterior.
+  const camposMon = { id: true, claveImportacion: true, codigoPatrimonial: true, pendiente: true, notaPendiente: true } as const;
+  let monitor = await como(admin, (tx) =>
+    tx.componente.findFirst({ where: { tipo: "MONITOR", pendiente: true, claveImportacion: { not: null } }, select: camposMon }),
   );
+  if (!monitor) {
+    const previo = await como(admin, (tx) =>
+      tx.componente.findFirst({ where: { tipo: "MONITOR", claveImportacion: { not: null }, codigoPatrimonial: { startsWith: "ESC-MON-" } }, select: camposMon }),
+    );
+    if (previo) {
+      await como(admin, (tx) => tx.componente.update({ where: { id: previo.id }, data: { codigoPatrimonial: null, pendiente: true } }));
+      monitor = { ...previo, codigoPatrimonial: null, pendiente: true };
+    }
+  }
   let ok19 = false;
   let det19 = "no hay monitores pendientes en la base de pruebas";
   if (monitor) {
+    const original = monitor;
     const codigoMon = `ESC-MON-${Date.now().toString(36).toUpperCase()}`;
-    await como(admin, (tx) => tx.componente.update({ where: { id: monitor.id }, data: { codigoPatrimonial: codigoMon, pendiente: false, notaPendiente: null } }));
+    await como(admin, (tx) => tx.componente.update({ where: { id: original.id }, data: { codigoPatrimonial: codigoMon, pendiente: false, notaPendiente: null } }));
     await mantenimiento((tx) => aplicarImportacion(tx, analisis, opciones));
-    const tras = await como(ing, (tx) => tx.componente.findUniqueOrThrow({ where: { id: monitor.id }, select: { codigoPatrimonial: true, pendiente: true } }));
+    const tras = await como(ing, (tx) => tx.componente.findUniqueOrThrow({ where: { id: original.id }, select: { codigoPatrimonial: true, pendiente: true } }));
     ok19 = tras.codigoPatrimonial === codigoMon && !tras.pendiente;
-    det19 = `${monitor.claveImportacion}: código conservado tras reimportar = ${ok19}`;
+    det19 = `${original.claveImportacion}: código conservado tras reimportar = ${ok19}`;
+    await como(admin, (tx) =>
+      tx.componente.update({ where: { id: original.id }, data: { codigoPatrimonial: original.codigoPatrimonial, pendiente: original.pendiente, notaPendiente: original.notaPendiente } }),
+    );
   }
   registrar(19, "Actualizar posteriormente el código de un monitor", ok19, det19);
 

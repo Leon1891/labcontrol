@@ -1,6 +1,6 @@
 # Guía de defensa — LabControl UNAH
 
-Material para la presentación del 9 de diciembre de 2026: explicaciones técnicas en lenguaje sencillo, guion de demostración en 12 pasos y preguntas probables con su respuesta.
+Material para la presentación del 9 de diciembre de 2026: explicaciones técnicas en lenguaje sencillo, guion de demostración en 17 pasos y preguntas probables con su respuesta.
 
 ## 1. Antes de entrar al aula (10 minutos)
 
@@ -9,7 +9,8 @@ Material para la presentación del 9 de diciembre de 2026: explicaciones técnic
 - [ ] Doble clic en **LabControl - Demostración (datos de prueba)** si se mostrarán el uso y las incidencias con datos.
 - [ ] Abrir `http://localhost:8025` en otra pestaña: ahí llegan los códigos de acceso.
 - [ ] Probar el QR con un teléfono en la misma red. Si la red aísla dispositivos, activar la zona con cobertura inalámbrica ([EJECUCION_LOCAL.md](EJECUCION_LOCAL.md)).
-- [ ] Tener abierta la presentación (`04 - Presentación y defensa`).
+- [ ] Tener abierta la carpeta **ENTREGA FINAL - LABCONTROL UNAH** y el manual de continuidad (`04 - Manuales`).
+- [ ] Comprobar que ningún otro programa use el puerto 3000 (otro servidor Node.js de otro proyecto).
 
 ## 2. Explicaciones técnicas en lenguaje sencillo
 
@@ -54,26 +55,33 @@ Los dos se ven en Inventario → Pendientes y se corrigen desde ahí. El avance 
 
 **¿Cómo se respalda?** `respaldar-labcontrol.ps1` genera un archivo verificado con su huella SHA-256. `restaurar-labcontrol.ps1` lo restaura en una base nueva sin tocar la real. Se probó y la copia quedó idéntica. Durante esa prueba se descubrió que la opción `--no-owner` rompía la seguridad de la copia, y se corrigió el procedimiento.
 
-## 3. Guion de demostración (12 pasos, unos 12 minutos)
+## 3. Guion de demostración (17 pasos, unos 20 minutos)
 
-| # | Paso | Qué hacer | Qué decir |
-| --- | --- | --- | --- |
-| 1 | Inicio con el acceso directo | Ejecutar **Detener LabControl** y luego **LabControl UNAH**. | «Un doble clic: verifica requisitos, inicia la base de datos, comprueba que el servidor responda y abre el navegador. En unos 60 segundos está listo.» |
-| 2 | Iniciar sesión como administrador | Escribir el correo, copiar el código desde `localhost:8025` e ingresarlo. | «No hay contraseñas. El código vence en 5 minutos y la sesión se puede revocar.» |
-| 3 | Mapa | Abrir **Laboratorio**. | «El plano en L muestra el estado de cada computadora en vivo. Las computadoras reales aparecen en "sin ubicación asignada" hasta confirmar su lugar físico.» |
-| 4 | Inventario real | Abrir **Inventario** y la ficha de la **Caja 21**. | «23 equipos y 188 componentes importados del Excel institucional, con procedencia de cada dato.» |
-| 5 | Monitores integrados | **Inventario → Componentes**, buscar `G-160`. | «19 monitores Dell asociados por equipo, sin adivinar ningún código.» |
-| 6 | Cómo se completan los pendientes | Abrir **Inventario → Pendientes** y, en un componente, **Verificar o corregir**. Mostrar el formulario sin guardar, o guardar solo un dato verificado físicamente. | «El avance real es 71,3 %. Lo que falta se muestra, no se rellena. Al guardar se registra quién y cuándo, y el indicador se actualiza.» |
-| 7 | Reubicación | **Laboratorio → Editar distribución**: arrastrar un equipo a una posición y guardar. | «El equipo conserva su identidad; el movimiento queda en su historial. No se permiten dos equipos en el mismo lugar.» Ver la nota de abajo. |
-| 8 | Registro de uso | En la **demostración** (`127.0.0.1:3100`): registrar entrada, seleccionar computadoras, usar y liberar. | «Hora de entrada, salida y duración. La base impide dos sesiones activas en la misma computadora.» |
-| 9 | Incidencias | En la demostración: **Reportar falla** sobre una computadora y luego **Incidencias** para cambiar el estado hasta «Resuelta». | «Ciclo completo: reporte, seguimiento, mantenimiento y retorno a operación.» |
-| 10 | Permisos | En la demostración, entrar como `ingeniero.demo@unah.edu.hn` y mostrar que no aparece **Administración** ni la edición del inventario. | «Los roles se aplican en la interfaz, en el servidor y en la base de datos.» |
-| 11 | Acceso por QR | **Laboratorio → QR para estudiantes** y escanearlo con un teléfono en la misma red. | «Funciona en la red local, sin publicar nada en Internet. Si la red aísla dispositivos, se usa la zona con cobertura del equipo.» |
-| 12 | Instalación futura en el VPS | Mostrar la diapositiva del VPS y la carpeta `06`. | «El código y la base son los mismos; cambian el dominio, HTTPS y el correo institucional.» |
+Dos ventanas del navegador: el **sistema real** (`http://localhost:3000`, sin datos ficticios) y la **demostración** (`http://127.0.0.1:3100`, base aislada `labcontrol_pruebas`, con la franja «Entorno de PRUEBAS»). Todo lo que requiere datos sintéticos se muestra **solo** en la demostración.
 
-**Nota sobre el paso 7.** Si antes de la defensa se ubicaron las computadoras reales según su posición física, la reubicación se muestra en el sistema real. Si no, se hace en la demostración, para no registrar una ubicación que no corresponde a la realidad.
+| # | Paso | Dónde | Qué hacer | Qué decir |
+| --- | --- | --- | --- | --- |
+| 1 | Iniciar desde el escritorio | Escritorio | **Detener LabControl** y luego **LabControl UNAH**. | «Un doble clic: verifica Node y Docker, inicia la base, aplica migraciones, comprueba `/api/salud` y abre el navegador. Si el puerto lo usa otro programa, lo dice y no lo toca.» |
+| 2 | Iniciar sesión | Real | Escribir el correo del administrador, copiar el código desde `localhost:8025` e ingresarlo. | «Sin contraseñas: código de 6 dígitos, válido 5 minutos, guardado como HMAC; la sesión se puede revocar.» |
+| 3 | Mapa del laboratorio | Real | Abrir **Laboratorio**. | «Plano con 20 posiciones y un área de prácticas separada. Las computadoras reales aparecen en "sin ubicación asignada": su lugar físico aún no se confirmó y no se inventó.» |
+| 4 | Inventario real | Real | **Inventario** y la ficha de la **Caja 21**. | «23 equipos (19 de laboratorio y 4 de prácticas), 188 componentes y 21 sillas del Excel institucional.» |
+| 5 | Monitores incorporados | Real | **Inventario → Componentes**, buscar `G-160`. | «19 monitores de `Monitores.xlsx` asociados por equipo, no por posición; 23 de 23 equipos tienen monitor con código.» |
+| 6 | Campos pendientes | Real | **Inventario → Pendientes**. | «71,3 % confirmado: 17 códigos sin registrar y 37 por verificar. "Pendiente" es una etiqueta de la interfaz; la base impide guardarlo como código.» |
+| 7 | Cómo completarlos | Real | Abrir **Editar** en un componente pendiente y mostrar el formulario **sin guardar** (o guardar solo un dato leído en la etiqueta física). | «Valida duplicados, registra quién y cuándo en la auditoría y el indicador se recalcula desde la base.» |
+| 8 | Reubicación de equipos | Demostración | **Laboratorio → Editar distribución**: arrastrar o intercambiar y **Guardar**. | «El equipo conserva su identidad e historial; dos equipos nunca comparten posición; si otro administrador guardó antes, avisa en lugar de sobrescribir.» |
+| 9 | Control de utilización | Demostración | **Registrar entrada** → seleccionar computadoras → **Usar** → **Liberar**; luego **Historial** y **Reportes**. | «La hora la fija el servidor; la duración se calcula; la base impide dos usos abiertos en la misma computadora.» |
+| 10 | Registro de incidentes | Demostración | **Reportar falla** y en **Incidencias** llevarla a **En proceso** y **Resuelta**. | «Línea de tiempo completa, responsable, solución y mantenimiento registrado.» |
+| 11 | Roles y permisos | Demostración | Entrar como ingeniero de la demostración y mostrar que no ve **Administración** ni la edición del inventario. | «Se aplican en el servidor y en PostgreSQL con RLS: aunque alguien manipule el navegador, la base lo rechaza.» |
+| 12 | Acceso mediante QR | Real | **Laboratorio → QR para estudiantes** y escanearlo con un teléfono en la misma red. | «Red local, sin abrir puertos a Internet ni túneles. Si la red aísla dispositivos, se usa la zona con cobertura del equipo.» |
+| 13 | Por qué en local | — | Mostrar Docker Desktop con `labcontrol-db` y `labcontrol-mail`. | «El VPS universitario aún no está disponible. Local permite usarlo ya, sin servicios de pago y con los datos persistentes en un volumen.» |
+| 14 | Migración futura al VPS | Carpeta `06` | Abrir la guía del VPS. | «Mismo código y misma base: respaldo → restauración → Nginx con HTTPS → SMTP institucional. No hay que reconstruir.» |
+| 15 | Carpeta de entrega | Escritorio | Abrir **ENTREGA FINAL - LABCONTROL UNAH** y su **00 - LEER PRIMERO**. | «Código de la versión 1.1.0, respaldo verificado, inventarios, pruebas, manuales y los originales entregados al ingeniero.» |
+| 16 | Manual de continuidad | Carpeta `04` | Abrir el PDF del manual: índice y capítulos 5, 9 y 17. | «20 capítulos basados en el código real: instalación desde cero, administración, Git, pruebas, respaldos y VPS.» |
+| 17 | Continuidad estudiantil | Manual, capítulos 11, 16 y 17 | Mostrar ramas, trabajo pendiente priorizado y el protocolo de transferencia. | «El próximo grupo clona, instala con un script, trabaja en ramas con PR y CI, y cada período deja una versión etiquetada y un respaldo.» |
 
-**Nota sobre los pasos 8 a 10.** La base real todavía no tiene usos ni incidencias, y no se inventan. Por eso se muestran en el entorno de demostración, que lleva la franja «Entorno de PRUEBAS».
+**Nota sobre el paso 8.** Si antes de la presentación se ubicaron las computadoras reales según su posición física comprobada, la reubicación puede mostrarse en el sistema real. Si no, se hace en la demostración, para no registrar una ubicación falsa.
+
+**Nota sobre los pasos 9 a 11.** La base real no tiene usos ni incidencias y no se inventan. Por eso se muestran en el entorno de demostración, claramente identificado.
 
 ## 4. Preguntas probables y respuestas
 
