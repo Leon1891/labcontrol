@@ -29,7 +29,13 @@ function Falla([string]$t) {
   Read-Host 'Pulse Enter para cerrar'
   exit 1
 }
-function Responde { try { return ((Invoke-WebRequest "http://127.0.0.1:$PUERTO/api/salud" -UseBasicParsing -TimeoutSec 4).StatusCode -eq 200) } catch { return $false } }
+function Responde {
+  # Solo cuenta si responde LabControl (no otro programa que use el mismo puerto).
+  try {
+    $r = Invoke-WebRequest "http://127.0.0.1:$PUERTO/api/salud" -UseBasicParsing -TimeoutSec 4
+    return ($r.StatusCode -eq 200 -and $r.Content -match '"servicio"\s*:\s*"labcontrol"')
+  } catch { return $false }
+}
 function UrlBase([string]$variable) {
   $linea = Get-Content (Join-Path $raiz '.env') | Where-Object { $_ -match "^$variable=" } | Select-Object -First 1
   return ($linea -replace "^$variable=", '') -replace '/labcontrol$', "/$BASE"

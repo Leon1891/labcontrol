@@ -99,8 +99,15 @@ Flujo sin conexión: el script genera el JSON y el administrador lo importa desd
 
 ## Mapa del laboratorio
 
-Plano en forma de L (`src/lib/mapa.ts`, viewBox 400×600). Distribución **provisional**: estaciones 21–32 en la pared derecha y 33–39 en la pared interior izquierda; VPS arriba a la izquierda; puerta abajo a la derecha. Las coordenadas se guardan por estación (`pos_x`, `pos_y`) y se editan desde la ficha. Cada estación muestra número, símbolo y texto de estado (no depende solo del color), y es accesible por teclado.
+Modelo de **posiciones físicas** (desde la migración `20261205070000_mapa_dinamico_inventario_real`): `areas` → `posiciones` (01–20 en el área de estaciones, P1–P4 en el área de prácticas) → `ubicaciones_estaciones` (qué computadora ocupa cada posición, con historial `desde`/`hasta`). La identidad del equipo (`estaciones.id`, `codigo`) no depende de su posición: reubicar no cambia inventario, incidencias ni historial.
+
+- Plano SVG propio (`src/app/(portal)/laboratorio/plano.tsx`, `src/lib/mapa.ts`) con actualización cada 20 s; cada estación muestra número, símbolo y texto de estado y es accesible por teclado.
+- Editor de distribución (`editor-distribucion.tsx`): arrastrar, tocar o intercambiar; los cambios quedan en memoria hasta «Guardar».
+- Guardado atómico (`src/lib/distribucion-servidor.ts`): control de versión del laboratorio, candado por estación, índices únicos parciales (una computadora por posición y viceversa) y trigger `lc.validar_ubicacion` (los equipos de prácticas solo en el área de prácticas).
+- Inventario real al 9/12/2026: ninguna computadora ubicada todavía; se ubican tras confirmar su posición en el aula.
+
+Detalle: [MAPA_DINAMICO.md](MAPA_DINAMICO.md). Diagramas: [diagramas/arquitectura.svg](diagramas/arquitectura.svg) y [diagramas/flujos-operaciones.svg](diagramas/flujos-operaciones.svg).
 
 ## Despliegue previsto
 
-VPS del laboratorio: `docker compose up -d` para PostgreSQL, `npm ci && npm run build && npm start` detrás de un proxy inverso con HTTPS. Configurar `APP_URL`, SMTP real y cookies `Secure` (automático con `NODE_ENV=production`). No desplegado en este avance.
+Hoy se ejecuta en una computadora local con Windows (lanzador `scripts/iniciar-labcontrol.ps1`; ver [EJECUCION_LOCAL.md](EJECUCION_LOCAL.md)). Está previsto en el VPS universitario con Node.js, PostgreSQL 17, systemd y Nginx con HTTPS ([DESPLIEGUE_VPS.md](DESPLIEGUE_VPS.md)). **No desplegado**: faltan credenciales y autorización.

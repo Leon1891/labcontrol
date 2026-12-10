@@ -40,7 +40,12 @@ function Falla([string]$t, [string]$ayuda = '') {
   exit 1
 }
 function Responde {
-  try { return ((Invoke-WebRequest "http://127.0.0.1:$PUERTO/api/salud" -UseBasicParsing -TimeoutSec 4).StatusCode -eq 200) } catch { return $false }
+  # Solo cuenta como «en ejecución» si quien responde es LabControl con su base de datos
+  # ({"servicio":"labcontrol","estado":"ok"}); otro programa en el mismo puerto no se confunde con él.
+  try {
+    $r = Invoke-WebRequest "http://127.0.0.1:$PUERTO/api/salud" -UseBasicParsing -TimeoutSec 4
+    return ($r.StatusCode -eq 200 -and $r.Content -match '"servicio"\s*:\s*"labcontrol"')
+  } catch { return $false }
 }
 function Ejecutar([string]$titulo, [scriptblock]$accion) {
   # Ejecuta un comando de preparación guardando su salida en el registro; si falla, muestra el final.

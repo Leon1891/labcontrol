@@ -4,6 +4,8 @@ PostgreSQL 17. Claves primarias UUID (auditoría: `bigserial`). Todas las fechas
 
 ## Diagrama entidad-relación
 
+Diagrama completo y actualizado (21 tablas, versión 1.1.0): [diagramas/modelo-datos.svg](diagramas/modelo-datos.svg). El esquema Mermaid siguiente resume solo las relaciones originales del Avance 1.
+
 ```mermaid
 erDiagram
   usuarios ||--o{ sesiones_auth : inicia
@@ -66,9 +68,15 @@ Solo para información técnica complementaria: `capturas_hardware.datos` (captu
 | `20261205070000_mapa_dinamico_inventario_real` | Áreas, posiciones, ubicaciones, mobiliario, importaciones, campos del inventario real, triggers del mapa y plano inicial |
 | `20261205090000_mantenimiento_cierre_personal` | El personal cierra atenciones abiertas de una incidencia |
 | `20261205091000_uso_campos_inmutables` | Trigger `lc.proteger_uso` |
+| `20261207220215_registro_estudiante_al_verificar` | La cuenta del estudiante se crea al verificar el código |
+| `20261208024847_incidencias_ciclo_completo` | Línea de tiempo (`incidencias_eventos`) y asignación de incidencias |
+| `20261209033652_inventario_pendientes_verificacion` | Estados «Pendiente de registrar» y «Pendiente de verificación»; CHECK contra marcadores guardados como código |
+| `20261209050000_admin_correo_presentacion` | Cuenta temporal de presentación del administrador |
 
 Se aplican con `npm.cmd run db:migrate` usando el rol `labcontrol_migrator`.
 
 ## Seed
 
-`prisma/seed.ts` es idempotente (`upsert`): se ejecutó dos veces y los conteos no cambiaron. Crea el administrador inicial (desde `.env`), un ingeniero de demostración, el laboratorio, 19 estaciones sintéticas (EST-21 a EST-39), 95 componentes con prefijo `DEMO-` y el equipo externo de pruebas `EXT-PRUEBA-01`. **No** importa el inventario real ni inventa códigos institucionales.
+`prisma/seed.ts` es idempotente (`upsert`) y **solo crea la estructura física**: el laboratorio `LAB-IS-01`, sus áreas (estaciones y prácticas) y las 24 posiciones del plano (01–20 y P1–P4). **No** crea computadoras, componentes, usuarios, usos, incidencias ni estadísticas: el inventario real se restaura del respaldo o se importa del Excel institucional, y el administrador se registra con `npm run admin:registrar`. Reiniciar el sistema no regenera datos ficticios (comprobado con una instalación limpia el 9/12/2026: 0 equipos, 0 componentes, 0 usuarios, 24 posiciones).
+
+Los datos sintéticos existen solo en la base aislada de pruebas (`npm run db:seed:pruebas`, protegido por `scripts/solo-pruebas.ts`).
