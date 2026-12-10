@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 900" width="1300" height="900" font-family="Segoe UI, Arial, sans-serif">
+  <title>LabControl — Flujos principales (versión 1.1.0)</title>
+  <style>
+    .h{font-size:16px;font-weight:700;fill:#0f2a4a}
+    .s{font-size:12.5px;font-weight:700;fill:#0f2a4a}
+    .c{font-size:11.5px;fill:#1f2937}
+    .n{font-size:11px;fill:#475569}
+    .b{fill:#fff;stroke:#94a3b8}
+    .a{stroke:#334155;stroke-width:1.5;fill:none;marker-end:url(#f)}
+  </style>
+  <defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#334155"/></marker></defs>
+  <rect width="1300" height="900" fill="#f8fafc"/>
+  <text x="30" y="36" font-size="22" font-weight="700" fill="#0f2a4a">LabControl — Flujos principales del sistema</text>
+
+  <!-- Flujo 1 -->
+  <text x="30" y="75" class="h">1. Completar un código pendiente (Inventario → Pendientes → Editar componente)</text>
+  <g font-size="11.5">
+  <rect class="b" x="30" y="90" width="230" height="120" rx="8"/><text x="42" y="110" class="s">Navegador</text><text x="42" y="130" class="c">El administrador escribe el código</text><text x="42" y="146" class="c">en el formulario y pulsa «Guardar».</text><text x="42" y="166" class="n">Validación inmediata en el cliente</text><text x="42" y="182" class="n">(no acepta la palabra «pendiente»).</text>
+  <rect class="b" x="290" y="90" width="230" height="120" rx="8"/><text x="302" y="110" class="s">Server Action</text><text x="302" y="130" class="c">editarComponente()</text><text x="302" y="146" class="c">src/app/acciones/inventario.ts</text><text x="302" y="166" class="n">exigirAdmin() · esquema Zod</text><text x="302" y="182" class="n">duplicadosComponente()</text>
+  <rect class="b" x="550" y="90" width="230" height="120" rx="8"/><text x="562" y="110" class="s">conContexto()</text><text x="562" y="130" class="c">Transacción con lc.usuario_id</text><text x="562" y="146" class="c">UPDATE componentes …</text><text x="562" y="166" class="n">+ auditar(COMPONENTE_EDITADO)</text><text x="562" y="182" class="n">con valores antes / después</text>
+  <rect class="b" x="810" y="90" width="230" height="120" rx="8"/><text x="822" y="110" class="s">PostgreSQL</text><text x="822" y="130" class="c">RLS: solo el administrador</text><text x="822" y="146" class="c">modifica componentes.</text><text x="822" y="166" class="n">Índice único: código duplicado → error</text><text x="822" y="182" class="n">CHECK: sin marcadores de «pendiente»</text>
+  <rect class="b" x="1070" y="90" width="200" height="120" rx="8"/><text x="1082" y="110" class="s">Respuesta</text><text x="1082" y="130" class="c">revalidatePath("/inventario")</text><text x="1082" y="146" class="c">Indicadores recalculados</text><text x="1082" y="166" class="n">desde la base en la</text><text x="1082" y="182" class="n">siguiente lectura.</text>
+  <path class="a" d="M260 150 H290"/><path class="a" d="M520 150 H550"/><path class="a" d="M780 150 H810"/><path class="a" d="M1040 150 H1070"/>
+  </g>
+
+  <!-- Flujo 2 -->
+  <text x="30" y="260" class="h">2. Usar una computadora (Laboratorio → seleccionar → «Usar computadoras» → «Liberar»)</text>
+  <rect class="b" x="30" y="275" width="190" height="130" rx="8"/><text x="42" y="295" class="s">Registrar entrada</text><text x="42" y="315" class="c">registrarEntrada()</text><text x="42" y="331" class="c">crea sesiones_laboratorio</text><text x="42" y="351" class="n">⧗ una entrada abierta</text><text x="42" y="367" class="n">por usuario</text>
+  <rect class="b" x="245" y="275" width="230" height="130" rx="8"/><text x="257" y="295" class="s">Seleccionar en el mapa</text><text x="257" y="315" class="c">Solo computadoras disponibles:</text><text x="257" y="331" class="c">ubicadas, OPERATIVA y sin uso.</text><text x="257" y="351" class="n">El mapa se actualiza cada 20 s</text><text x="257" y="367" class="n">(src/app/(portal)/laboratorio/mapa.tsx)</text>
+  <rect class="b" x="500" y="275" width="250" height="130" rx="8"/><text x="512" y="295" class="s">usarEstaciones(ids)</text><text x="512" y="315" class="c">INSERT sesiones_uso</text><text x="512" y="331" class="c">Trigger: inicio_en = now(), posición</text><text x="512" y="347" class="c">vigente y docente responsable.</text><text x="512" y="367" class="n">⧗ un uso abierto por estación: dos</text><text x="512" y="383" class="n">usuarios no pueden ocupar la misma</text>
+  <rect class="b" x="775" y="275" width="230" height="130" rx="8"/><text x="787" y="295" class="s">Estado «Ocupada»</text><text x="787" y="315" class="c">Derivado del uso abierto;</text><text x="787" y="331" class="c">no se guarda en estaciones.</text><text x="787" y="351" class="n">Estudiante: 1 estación;</text><text x="787" y="367" class="n">docente: hasta 10.</text>
+  <rect class="b" x="1030" y="275" width="240" height="130" rx="8"/><text x="1042" y="295" class="s">liberarEstacion(usoId)</text><text x="1042" y="315" class="c">fin_en = now(), cerrada_por,</text><text x="1042" y="331" class="c">observaciones.</text><text x="1042" y="351" class="n">Duración = fin_en − inicio_en</text><text x="1042" y="367" class="n">Historial y reportes la leen.</text><text x="1042" y="383" class="n">Usos abandonados: cierre automático</text>
+  <path class="a" d="M220 340 H245"/><path class="a" d="M475 340 H500"/><path class="a" d="M750 340 H775"/><path class="a" d="M1005 340 H1030"/>
+
+  <!-- Flujo 3 -->
+  <text x="30" y="455" class="h">3. Reubicar computadoras (Laboratorio → «Editar distribución» → Guardar)</text>
+  <rect class="b" x="30" y="470" width="270" height="130" rx="8"/><text x="42" y="490" class="s">Editor (navegador)</text><text x="42" y="510" class="c">Arrastrar, tocar o intercambiar.</text><text x="42" y="526" class="c">Los cambios viven en memoria</text><text x="42" y="542" class="c">hasta «Guardar» (se pueden deshacer).</text><text x="42" y="562" class="n">editor-distribucion.tsx</text>
+  <rect class="b" x="325" y="470" width="300" height="130" rx="8"/><text x="337" y="490" class="s">guardarDistribucion({version, cambios})</text><text x="337" y="510" class="c">calcularMovimientos(): valida duplicados</text><text x="337" y="526" class="c">y clasifica ASIGNACION / TRASLADO /</text><text x="337" y="542" class="c">INTERCAMBIO (función pura con pruebas).</text><text x="337" y="562" class="n">src/lib/distribucion.ts</text>
+  <rect class="b" x="650" y="470" width="320" height="130" rx="8"/><text x="662" y="490" class="s">aplicarDistribucion() — una transacción</text><text x="662" y="510" class="c">1. version_distribucion + 1 (si otro guardó</text><text x="662" y="526" class="c">antes → «conflicto», nada se sobrescribe)</text><text x="662" y="542" class="c">2. Candado por estación, sin usos abiertos</text><text x="662" y="558" class="c">3. Cierra ubicaciones (hasta = now()) y crea</text><text x="662" y="574" class="c">las nuevas · 4. Auditoría EQUIPO_REUBICADO</text>
+  <rect class="b" x="995" y="470" width="275" height="130" rx="8"/><text x="1007" y="490" class="s">Garantías en PostgreSQL</text><text x="1007" y="510" class="c">⧗ una computadora por posición</text><text x="1007" y="526" class="c">⧗ una posición por computadora</text><text x="1007" y="542" class="c">Trigger: área según categoría</text><text x="1007" y="558" class="c">(prácticas ≠ laboratorio)</text><text x="1007" y="578" class="n">La identidad del equipo no cambia</text>
+  <path class="a" d="M300 535 H325"/><path class="a" d="M625 535 H650"/><path class="a" d="M970 535 H995"/>
+
+  <!-- Flujo 4 -->
+  <text x="30" y="650" class="h">4. Incidencia y mantenimiento (Reportar falla → Incidencias → Resolver)</text>
+  <rect class="b" x="30" y="665" width="240" height="120" rx="8"/><text x="42" y="685" class="s">reportarFalla()</text><text x="42" y="705" class="c">Desde el mapa o la ficha:</text><text x="42" y="721" class="c">equipo, componente opcional</text><text x="42" y="737" class="c">y descripción.</text><text x="42" y="757" class="n">Estado ABIERTA · quién y cuándo</text>
+  <rect class="b" x="295" y="665" width="260" height="120" rx="8"/><text x="307" y="685" class="s">Seguimiento</text><text x="307" y="705" class="c">asignarIncidencia · comentarIncidencia</text><text x="307" y="721" class="c">cambiarEstadoIncidencia → EN_PROCESO</text><text x="307" y="737" class="c">(quien atiende queda como responsable)</text><text x="307" y="757" class="n">Cada paso = incidencias_eventos</text>
+  <rect class="b" x="580" y="665" width="260" height="120" rx="8"/><text x="592" y="685" class="s">Resolución</text><text x="592" y="705" class="c">RESUELTA guarda la solución,</text><text x="592" y="721" class="c">cierra atenciones abiertas y</text><text x="592" y="737" class="c">registra el mantenimiento.</text><text x="592" y="757" class="n">src/lib/incidencias.ts (reglas)</text>
+  <rect class="b" x="865" y="665" width="405" height="120" rx="8"/><text x="877" y="685" class="s">Fuera de servicio y vuelta al servicio</text><text x="877" y="705" class="c">cambiarEstadoOperativo(): OPERATIVA ↔ FALLA / MANTENIMIENTO / BAJA</text><text x="877" y="721" class="c">con motivo auditado. Se bloquea si el equipo tiene un uso abierto.</text><text x="877" y="737" class="c">Un equipo fuera de servicio no se puede seleccionar en el mapa.</text><text x="877" y="757" class="n">Independiente del estado del inventario (códigos pendientes).</text>
+  <path class="a" d="M270 725 H295"/><path class="a" d="M555 725 H580"/><path class="a" d="M840 725 H865"/>
+
+  <text x="30" y="830" class="n">Todas las operaciones: validación en el cliente (UX) → validación en el servidor (Zod + rol) → restricciones y RLS en PostgreSQL (última defensa) → auditoría.</text>
+  <text x="30" y="850" class="n">Los nombres de funciones y archivos corresponden al código de la versión 1.1.0 (rama main del repositorio).</text>
+</svg>
